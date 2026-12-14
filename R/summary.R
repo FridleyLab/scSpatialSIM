@@ -13,15 +13,22 @@ summary.SpatSimObj <- function(object, ...){
   s_patterns = length(object@Patterns)
   t_kernels = length(object@Tissue@`Simulated Kernels`)
   h_kernels = length(object@Holes@`Simulated Kernels`)
-  c_types = length(object@Cells)
-  c_kernels=length(object@Cells[[1]]@`Simulated Kernels`)
+  m_types = length(object@Multitype@Parameters$cell_names)
+  m_sims = length(object@Multitype@`Probability Grids`)
 
   cat("Spatial Simulation object for", nsim,"simulated images. Currently, there are:\n")
   cat(paste0("\tWindow: x (", win[1], ",", win[2], "); y (", win[3], ",", win[4],")\n"), sep="")
   cat("\t", s_patterns, " spatial point patterns\n", sep="")
   cat("\t", t_kernels, " tissue kernels\n", sep="")
   cat("\t", h_kernels, " hole kernels\n", sep="")
-  cat("\t", c_kernels, " cell kernels for ", c_types, " cell types\n", sep="")
+  cat("\t", m_sims, " multitype simulations for ", m_types, " cell types\n", sep="")
+  if (m_sims > 0 && length(object@Multitype@Diagnostics$realized_abundances) > 0) {
+    realized <- object@Multitype@Diagnostics$realized_abundances
+    cat("\tRealized abundances (mean):",
+        paste(names(colMeans(realized)), round(colMeans(realized), 3), sep = "=", collapse = ", "),
+        "\n")
+    cat("\tMean capping fraction:", round(mean(object@Multitype@Diagnostics$cap_fraction), 5), "\n")
+  }
 }
 
 #' plot function for SpatSimObj

@@ -16,9 +16,9 @@ GenerateDistributions(
 \item{spatial_data}{object of either class \code{list} or \code{data.frame}. Can be created from \code{SpatSimObj} with \code{\link{CreateSpatialList}}}
 
 \item{positive_mean, negative_mean}{number for mean of which to center the distribution of the positive and negative cell types.
-Can be single number of vector with length matching number of Cells.}
+Can be single number or vector with length matching number of cells.}
 
-\item{positive_sd, negative_sd}{number for the standard deviation around the positive cell type mean. Can be single value or same length as number of Cells.}
+\item{positive_sd, negative_sd}{number for the standard deviation around the positive cell type mean. Can be single value or same length as number of cells.}
 }
 \value{
 object with a class that is the same as input \code{spatial_data} with new columns containing distributions for positive/negative assigned cells
@@ -33,9 +33,9 @@ spatial_data = CreateSimulationObject(sims = 1, cell_types = 1) \%>\%
   GenerateSpatialPattern() \%>\%
   #make tissues
   GenerateTissue(density_heatmap = FALSE, step_size = 0.1, cores = 1) \%>\%
-  #create positive and negative cells
-  GenerateCellPositivity(k = 4, sdmin = 3, sdmax = 5,
-  density_heatmap = FALSE, step_size = 1, cores = 1, probs = c(0.0, 0.1), shift = 0) \%>\%
+  #simulate multitype cell labels
+  GenerateMultitypePattern(abundances = 0.1, univar_strength = 1.2,
+                           cluster_scale = 0.65, cell_names = "CD3") \%>\%
   #convert to a list of spatial data frames
   CreateSpatialList(single_df = FALSE)
 spat_data_distribution = GenerateDistributions(spatial_data)

@@ -41,18 +41,24 @@ sim_object_null = CreateSimulationObject(sims = 5, cell_types = 1) %>%
   GenerateSpatialPattern()
 ```
 
-When using `GenerateCellPositivity()`, the `probs` parameter needs to be scaled back for the null case due to all cells having the same probability of being positive resulting in much greater abundances of positive cells at a given high abundance theshold
+With `GenerateMultitypePattern()`, the clustered scenario uses a positive `univar_strength` while the null scenario sets `univar_strength = 0`. Keep `abundances` fixed between the two scenarios so the comparison isolates spatial clustering rather than cell-type abundance.
 
 ```{r}
-sim_object_tight = GenerateCellPositivity(sim_object_tight, 
-                                          k = 4,
-                                          sdmin = 1, sdmax = 3,
-                                          density_heatmap = F,
-                                          probs = c(0.0, 0.9))
+sim_object_tight = GenerateMultitypePattern(sim_object_tight,
+                                            abundances = 0.2,
+                                            univar_strength = 1.2,
+                                            cluster_scale = 1.0,
+                                            cell_names = "CD3",
+                                            n_grid = 128,
+                                            seed = 333)
 
-sim_object_null = GenerateCellPositivity(sim_object_null, 
-                                          probs = c(0.0, 0.2),
-                                          no_kernel = TRUE)
+sim_object_null = GenerateMultitypePattern(sim_object_null,
+                                           abundances = 0.2,
+                                           univar_strength = 0,
+                                           cluster_scale = 1.0,
+                                           cell_names = "CD3",
+                                           n_grid = 128,
+                                           seed = 333)
 ```
 
 Good quality control is to always look at the data. For a simulation study, thousands of samples would be simulated resulting in better distribution estimates for the abundance of T cells in both the clustered and null scenarios. In these simulation objects we have 5 simulated samples so distributions are rough. Even so, visualizing the abundance will give us an general idea.
@@ -74,7 +80,7 @@ data.frame(abundance = c(cluster_abundance, null_abundance),
   geom_histogram(aes(x = abundance, fill = simulation))
 ```
 
-For the 5 samples in the null/negative control and clustered scenarios, they are pretty similar as an average, maybe slightly higher T cell abundance in the clustered samples. If running a larger study, tuning the abundance to be more similar is important. My recommendation is running the clustered scenarios at an abundance and cluster size that is satisfactory (changing `sdmin`, `sdmax`, and `probs`), then setting the high `probs` for the `no_kernel = TRUE` scenario at the mean/median of the clustered abundance. Due to the implementation of `no_kernel = TRUE`, the cell abundance of each sample in the scenario will be similar (very little variation). If variability is desired, abundance can be assigned outside `{scSpatialSIM}` by using `rnorm` with the mean and standard deviation of the cell abundance from clustering scenarios, then applying that to each null scenario sample with `lapply` and `rbinom` to slightly adjust the `prob` of each.
+For the 5 samples in the null/negative control and clustered scenarios, the abundance of CD3-positive cells is calibrated to the requested target in both scenarios, so the main difference is their spatial arrangement. Keeping the target abundance fixed makes the Moran's I comparison interpretable as a difference in spatial clustering rather than a difference in cell-type frequency.
 
 With each scenarios having T cells simulated, we can extract the samples from the simulation objects using `CreateSpatialList()`. This creates either a `list` or a `data.frame` depending on the `single_df` - here we will keep it `FALSE`. Because we want our T cells in both simulation scenarios to have the same CD3 protein distribution we will combine then into a single list, give the list elements appropriate names. Then we will use `GenerateDistributions()` to produce our protein abundance. 
 

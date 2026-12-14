@@ -15,7 +15,7 @@ CalculateDensity(
 \arguments{
 \item{sim_object}{object created with \code{CreateSimulationObject}}
 
-\item{steps}{which simulation steps to compute heatmaps for (Tissue, Holes, Cells, or All)}
+\item{steps}{which simulation steps to compute heatmaps for (Tissue, Holes, or All)}
 
 \item{which}{which simulation to compute it for}
 
@@ -27,5 +27,8 @@ CalculateDensity(
 a new \code{SpatSimObj} with probability densities calculated
 }
 \description{
-Compute Simulation Heatmaps
+Computes kernel-density probability heatmaps for the tissue and hole
+components of a \code{SpatSimObj}. Multitype probability grids are produced
+directly by \code{\link{GenerateMultitypePattern}} when
+\code{store_grids = TRUE}.
 }

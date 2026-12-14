@@ -12,20 +12,20 @@ ExtractParameters(sim_object, steps = NULL)
 \item{steps}{which parameters to extract from the \code{SpatSimObj}}
 }
 \value{
-a list of S3 clas \code{SimParams} containing parameters stored in the \code{sim_object}
+a list of S3 class \code{SimParams} containing parameters stored in the \code{sim_object}
 }
 \description{
 Get Simulation Parameters
 }
 \details{
-This function will return any paramters that are stored in the simulation object. If no simulation steps
-have been run, then this will return the default parameters. The defaults are over written if new parameters
-are provided at each step.
+This function returns parameters stored in the simulation object for
+\code{Tissue}, \code{Holes}, \code{Multitype}, or \code{All}. If no simulation steps have been
+run, the defaults are returned. The defaults are overwritten when new
+parameters are provided at each step.
 }
 \examples{
-
-#create simulation object
+# create simulation object
 sim_obj = CreateSimulationObject()
-#extract default paramters for the Tissue simulation step
+# extract default parameters for the Tissue simulation step
 defs = ExtractParameters(sim_obj, "Tissue")
 }

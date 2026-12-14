@@ -40,8 +40,12 @@ sim_object = CreateSimulationObject(sims = 5, cell_types = 1) %>%
 sim_object = GenerateTissue(sim_object, density_heatmap = F) %>%
     #create holes
     GenerateHoles(hole_prob = c(0.3, 0.5), density_heatmap = F) %>%
-    #Create positive/negative cells
-    GenerateCellPositivity(probs = c(0, 0.9))
+    #Assign cell labels with the multitype engine
+    GenerateMultitypePattern(abundances = 0.2,
+                             univar_strength = 1.2,
+                             cluster_scale = 1.0,
+                             n_grid = 128,
+                             seed = 333)
 ```
 
 With the simulation object filled in with a single cell type, it can be split into a spatial list as well as a summary using `CreateSpatialList()` and `SummariseSpatial()`.
@@ -156,4 +160,3 @@ dat %>%
     dplyr::select(`Sample Tag`, r, `Exact-Theo`, prop) %>%
     dplyr::summarise(`Total Fraction` = sum(prop))
 ```
-

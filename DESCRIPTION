@@ -1,6 +1,6 @@
 Package: scSpatialSIM
 Title: A Point Pattern Simulator for Spatial Cellular Data
-Version: 0.1.4
+Version: 0.2.0
 Authors@R: 
     c(
       person(given = "Alex",
@@ -41,20 +41,21 @@ Authors@R:
 Description: Single cell resolution data has been valuable in learning about tissue microenvironments and interactions between cells or spots. This package allows for the simulation of this level of data, be it single cell or ‘spots’, in both a univariate (single metric or cell type) and bivariate (2 or more metrics or cell types) ways. As more technologies come to marker, more methods will be developed to derive spatial metrics from the data which will require a way to benchmark methods against each other. Additionally, as the field currently stands, there is not a gold standard method to be compared against. We set out to develop an R package that will allow users to simulate point patterns that can be biologically informed from different tissue domains, holes, and varying degrees of clustering/colocalization. The data can be exported as spatial files and a summary file (like 'HALO'). <https://github.com/FridleyLab/scSpatialSIM/>.
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.2.3
 Imports: 
     dplyr,
     ggplot2,
     magrittr,
     spatstat.geom,
+    spatstat.explore,
+    spatstat.random,
+    Rcpp,
     crayon,
     ggpubr,
     pbmcapply,
-    spatstat.random,
-    tidyr,
     utils,
-    methods,
-    proxy
+    methods
+LinkingTo: 
+    Rcpp
 Depends: 
     R (>= 4.00)
 LazyData: true
@@ -68,3 +69,4 @@ VignetteBuilder: knitr
 License: MIT + file LICENSE
 Config/testthat/edition: 3
 URL: https://github.com/FridleyLab/scSpatialSIM
+Config/roxygen2/version: 8.1.0
