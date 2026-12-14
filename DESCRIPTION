@@ -52,6 +52,7 @@ Imports:
     crayon,
     ggpubr,
     pbmcapply,
+    shiny,
     utils,
     methods
 LinkingTo: 
