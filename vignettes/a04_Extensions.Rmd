@@ -25,7 +25,7 @@ controlled by `univar_strength` (clustering strength) and `cluster_scale`
 set.seed(1)
 win <- spatstat.geom::owin(c(0, 10), c(0, 10))
 uni <- CreateSimulationObject(sims = 2, cell_types = 1, window = win)
-uni <- GenerateMultitypePattern(uni, n_cells = 300, abundances = 0.2,
+uni <- GenerateCellTypes(uni, n_cells = 300, abundances = 0.2,
   univar_strength = 1.2, cluster_scale = 0.65, cell_names = "Tumor",
   n_grid = 64, seed = 1)
 head(uni@`Spatial Files`[[1]])
@@ -42,7 +42,7 @@ core. For example, a circle of diameter 1 has area `pi * 0.5^2`:
 ```{r circle}
 core_win <- spatstat.geom::disc(radius = 0.5, centre = c(0, 0))
 core <- CreateSimulationObject(sims = 2, cell_types = 2, window = core_win)
-core <- GenerateMultitypePattern(core, n_cells = 200,
+core <- GenerateCellTypes(core, n_cells = 200,
   abundances = c(0.15, 0.05), univar_strength = c(1.2, 0),
   cluster_scale = c(0.1, 0.1), shift_mat = matrix(c(0, 0.5, 0.5, 0), 2, 2),
   cell_names = c("Tumor", "Immune"), n_grid = 64, seed = 1)
@@ -58,18 +58,18 @@ multitype labels are assigned on those points.
 `counts` sets exact foreground counts. It can be a length-K vector (reused for
 all simulations) or a `Sims x K` matrix. Remaining cells become Background; if
 you omit `n_cells` when there are no existing base points, the total cells equal
-the row sums and there is no Background. `DrawMultitypeCounts()` draws bounded
+the row sums and there is no Background. `DrawCellTypeCounts()` draws bounded
 integer targets, e.g. a rare type averaging 8 cells with a minimum of 3 and a
 maximum of 10. This is useful before benchmarking, because spatial statistics
 have minimum point-count requirements.
 
 ```{r counts}
-count_targets <- DrawMultitypeCounts(3,
+count_targets <- DrawCellTypeCounts(3,
   list(Tumor = 50, Immune = list(min = 3, max = 10, mean = 8)),
   total_cells = 200, seed = 2)
 count_targets
 by_count <- CreateSimulationObject(sims = 3, cell_types = 2, window = win)
-by_count <- GenerateMultitypePattern(by_count, counts = count_targets,
+by_count <- GenerateCellTypes(by_count, counts = count_targets,
   univar_strength = c(1.2, 0), cluster_scale = c(0.65, 0.65),
   cell_names = c("Tumor", "Immune"),
   shift_mat = matrix(c(0, 0.5, 0.5, 0), 2, 2), n_grid = 64, seed = 2)
@@ -78,7 +78,7 @@ lapply(by_count@`Spatial Files`, function(d) table(d$cell_type))
 
 ## Cropping a larger field into cores
 
-`GenerateMultitypeCores()` takes a simulated larger field and extracts core
+`GenerateCellTypeCores()` takes a simulated larger field and extracts core
 samples. The parent field carries large-scale heterogeneity; cores are cropped
 and translated to a common local window. This is the recommended way to study
 core-to-core heterogeneity from a larger tissue field. Cores from one parent
@@ -87,12 +87,12 @@ are not independent Monte Carlo replicates, because they share the parent field.
 ```{r cores}
 large_win <- spatstat.geom::owin(c(0, 20), c(0, 20))
 large <- CreateSimulationObject(sims = 1, cell_types = 2, window = large_win)
-large <- GenerateMultitypePattern(large, n_cells = 1500,
+large <- GenerateCellTypes(large, n_cells = 1500,
   abundances = c(0.15, 0.05), univar_strength = c(1.2, 0),
   cluster_scale = c(1, 1), shift_mat = matrix(c(0, 0.5, 0.5, 0), 2, 2),
   cell_names = c("Tumor", "Immune"), n_grid = 64, seed = 3)
-cores <- GenerateMultitypeCores(large, core_size = 5, n_cores = 4, seed = 4)
-cores@Multitype@Diagnostics$cores
+cores <- GenerateCellTypeCores(large, core_size = 5, n_cores = 4, seed = 4)
+cores@CellTypes@Diagnostics$cores
 ```
 
 `core_size` is the side length for `shape = "square"` or the diameter for
@@ -111,7 +111,7 @@ existing Patterns/Spatial Files) and does not accept `n_cells`, `counts`, or
 
 ```{r independent}
 ind <- CreateSimulationObject(sims = 1, cell_types = 2, window = win)
-ind <- GenerateMultitypePattern(ind, abundances = c(0.6, 0.4),
+ind <- GenerateCellTypes(ind, abundances = c(0.6, 0.4),
   univar_strength = c(1.2, 0.8), cluster_scale = c(0.65, 0.65),
   shift_mat = matrix(c(0, 0.2, 0.2, 0), 2, 2),
   cell_names = c("A", "B"), n_grid = 64, seed = 5,
@@ -128,7 +128,7 @@ exclusion distance; it reduces realized cell count relative to `lambda` or
 
 ```{r hardcore}
 hc <- CreateSimulationObject(sims = 1, cell_types = 2, window = win)
-hc <- GenerateMultitypePattern(hc, n_cells = 300, abundances = c(0.1, 0.05),
+hc <- GenerateCellTypes(hc, n_cells = 300, abundances = c(0.1, 0.05),
   univar_strength = c(1.2, 0), cluster_scale = c(0.65, 0.65),
   shift_mat = matrix(c(0, -1, -1, 0), 2, 2),
   cell_names = c("A", "B"), n_grid = 64, seed = 6, min_dist = 0.5)
@@ -149,7 +149,7 @@ at the smaller scale 0.5.
 ```{r multiscale}
 ms_win <- spatstat.geom::owin(c(0, 20), c(0, 20))
 ms <- CreateSimulationObject(sims = 1, cell_types = 2, window = ms_win)
-ms <- GenerateMultitypePattern(ms, n_cells = 4000, abundances = c(0.2, 0.1),
+ms <- GenerateCellTypes(ms, n_cells = 4000, abundances = c(0.2, 0.1),
   univar_strength = c(1.2, 1.2), cluster_scale = c(1.5, 1.5),
   shift_mat = matrix(c(0, 0.4, 0.4, 0), 2, 2),
   extra_shift_mat = matrix(c(0, 1, 1, 0), 2, 2), extra_scale = 0.5,
@@ -161,8 +161,8 @@ stats[stats$kind == "Bivariate", c("r", "value")]
 
 ## Reproducibility
 
-Passing the same `seed` to `GenerateMultitypePattern()`, `simulate_multitype_cells()`,
-`GenerateMultitypeCores()`, or `DrawMultitypeCounts()` produces the same result
+Passing the same `seed` to `GenerateCellTypes()`, `simulate_multitype_cells()`,
+`GenerateCellTypeCores()`, or `DrawCellTypeCounts()` produces the same result
 within a session. With no `seed`, the functions use the current R RNG state;
 call `set.seed()` before the pipeline for a fully reproducible workflow. The
 multitype engine sets the seed it is given per simulation; columns and row order
@@ -171,11 +171,11 @@ are deterministic for a fixed seed and input.
 ```{r reproducibility}
 a <- CreateSimulationObject(sims = 1, cell_types = 2, window = win)
 b <- CreateSimulationObject(sims = 1, cell_types = 2, window = win)
-a <- GenerateMultitypePattern(a, n_cells = 200, abundances = c(0.15, 0.05),
+a <- GenerateCellTypes(a, n_cells = 200, abundances = c(0.15, 0.05),
   univar_strength = c(1.2, 0), cluster_scale = c(0.65, 0.65),
   cell_names = c("A", "B"), shift_mat = matrix(c(0, 0.5, 0.5, 0), 2, 2),
   n_grid = 64, seed = 8)
-b <- GenerateMultitypePattern(b, n_cells = 200, abundances = c(0.15, 0.05),
+b <- GenerateCellTypes(b, n_cells = 200, abundances = c(0.15, 0.05),
   univar_strength = c(1.2, 0), cluster_scale = c(0.65, 0.65),
   cell_names = c("A", "B"), shift_mat = matrix(c(0, 0.5, 0.5, 0), 2, 2),
   n_grid = 64, seed = 8)

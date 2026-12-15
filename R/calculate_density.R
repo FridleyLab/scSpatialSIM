@@ -1,8 +1,8 @@
 #' Compute Simulation Heatmaps
 #'
 #' Computes kernel-density probability heatmaps for the tissue and hole
-#' components of a `SpatSimObj`. Multitype probability grids are produced
-#' directly by \code{\link{GenerateMultitypePattern}} when
+#' components of a `SpatSimObj`. CellTypes probability grids are produced
+#' directly by \code{\link{GenerateCellTypes}} when
 #' \code{store_grids = TRUE}.
 #'
 #' @param sim_object object created with `CreateSimulationObject`

@@ -28,7 +28,7 @@ a new \code{SpatSimObj} with probability densities calculated
 }
 \description{
 Computes kernel-density probability heatmaps for the tissue and hole
-components of a \code{SpatSimObj}. Multitype probability grids are produced
-directly by \code{\link{GenerateMultitypePattern}} when
+components of a \code{SpatSimObj}. CellTypes probability grids are produced
+directly by \code{\link{GenerateCellTypes}} when
 \code{store_grids = TRUE}.
 }

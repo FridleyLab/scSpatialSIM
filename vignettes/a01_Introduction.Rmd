@@ -108,9 +108,9 @@ Let's see how the kernels for holes look. The center of the holes have the highe
 PlotSimulation(sim_object, which = 1:8, ncol = 2, nrow = 2, what = "hole heatmap")
 ```
 
-Next we assign cell phenotypes with `GenerateMultitypePattern()`. The `abundances` argument sets the target foreground proportions. Labels are assigned exclusively, so an explicit Background class absorbs the remaining cells. The requested marginal abundances are matched by a calibration step, and the realized abundances and capping diagnostics are stored in the object.
+Next we assign cell phenotypes with `GenerateCellTypes()`. The `abundances` argument sets the target foreground proportions. Labels are assigned exclusively, so an explicit Background class absorbs the remaining cells. The requested marginal abundances are matched by a calibration step, and the realized abundances and capping diagnostics are stored in the object.
 
-This single-type example uses `cell_types = 1` and the same `GenerateMultitypePattern()` function as the multitype examples; there is no separate Gaussian-kernel cell-type path. The difference is only that `K = 1`, so `shift_mat` is irrelevant.
+This single-type example uses `cell_types = 1` and the same `GenerateCellTypes()` function as the multitype examples; there is no separate Gaussian-kernel cell-type path. The difference is only that `K = 1`, so `shift_mat` is irrelevant.
 
 The two univariate parameters are easy to confuse, so it is worth being explicit about what they do:
 
@@ -121,7 +121,7 @@ The two univariate parameters are easy to confuse, so it is worth being explicit
 The new engine does not place a fixed number of kernel centers like the old `k`; clusters emerge from the random field, so there is no direct one-to-one map from the old `k`/`sd.x`/`sd.y` controls. Use `phi` for the cluster scale and `sigma` for how pronounced the clustering is. The `shift_mat` argument controls pairwise relationships and is not used for a single cell type.
 
 ```{r}
-sim_object = GenerateMultitypePattern(sim_object,
+sim_object = GenerateCellTypes(sim_object,
                                       abundances = 0.1,
                                       univar_strength = 1.2,
                                       cluster_scale = 1.0,
@@ -155,7 +155,7 @@ bivariate_sim = CreateSimulationObject(sims = 5, cell_types = 2) %>%
 As previously mentioned, `shift_mat` values of 0 request colocalization, 1 requests segregation, and -1 indicates independence. Here we use 0 for colocalization:
 
 ```{r, fig.height=6, fig.width=10}
-bivariate_sim_tmp = GenerateMultitypePattern(bivariate_sim,
+bivariate_sim_tmp = GenerateCellTypes(bivariate_sim,
                                              abundances = c(0.15, 0.05),
                                              univar_strength = c(1.2, 0.0),
                                              cluster_scale = c(1.0, 1.0),
@@ -173,7 +173,7 @@ We can see that Immune cells are concentrated in the same regions as Tumor cells
 How does this compare with strong segregation between Tumor and Immune cells?
 
 ```{r, fig.height=6, fig.width=10}
-bivariate_sim_tmp = GenerateMultitypePattern(bivariate_sim,
+bivariate_sim_tmp = GenerateCellTypes(bivariate_sim,
                                              abundances = c(0.15, 0.05),
                                              univar_strength = c(1.2, 0.0),
                                              cluster_scale = c(1.0, 1.0),

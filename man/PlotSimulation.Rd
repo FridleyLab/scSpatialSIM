@@ -44,8 +44,8 @@ probability heatmaps, and K/G/L diagnostic curves.
 }
 \details{
 For multitype plots, \code{which} selects the simulation and the
-\code{Multitype} slot must have been populated by
-\code{\link{GenerateMultitypePattern}}. For \verb{whole core}, a single
+\code{CellTypes} slot must have been populated by
+\code{\link{GenerateCellTypes}}. For \verb{whole core}, a single
 spatial file can be plotted at a time.
 }
 \examples{

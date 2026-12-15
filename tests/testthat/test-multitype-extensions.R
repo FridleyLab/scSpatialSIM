@@ -2,7 +2,7 @@ test_that("single cell type uses the multitype engine", {
   skip_on_cran()
   win <- spatstat.geom::owin(c(0, 10), c(0, 10))
   obj <- CreateSimulationObject(sims = 1, cell_types = 1, window = win)
-  obj <- GenerateMultitypePattern(obj, n_cells = 200, abundances = 0.2,
+  obj <- GenerateCellTypes(obj, n_cells = 200, abundances = 0.2,
     univar_strength = 1.2, cluster_scale = 0.65, cell_names = "Tumor",
     n_grid = 64, seed = 1)
   expect_equal(nrow(obj@`Spatial Files`[[1]]), 200)
@@ -14,7 +14,7 @@ test_that("exact counts and exact n_cells are honoured", {
   skip_on_cran()
   win <- spatstat.geom::owin(c(0, 10), c(0, 10))
   obj <- CreateSimulationObject(sims = 1, cell_types = 2, window = win)
-  obj <- GenerateMultitypePattern(obj, counts = c(3, 8), n_cells = 100,
+  obj <- GenerateCellTypes(obj, counts = c(3, 8), n_cells = 100,
     univar_strength = c(1.2, 0), cluster_scale = c(0.65, 0.65),
     cell_names = c("A", "B"), shift_mat = matrix(c(0, -1, -1, 0), 2, 2),
     n_grid = 64, seed = 2)
@@ -29,7 +29,7 @@ test_that("n_cells works with a circular TMA-like window", {
   skip_on_cran()
   win <- spatstat.geom::disc(radius = 0.5, centre = c(0, 0))
   obj <- CreateSimulationObject(sims = 1, cell_types = 1, window = win)
-  obj <- GenerateMultitypePattern(obj, n_cells = 50, abundances = 0.2,
+  obj <- GenerateCellTypes(obj, n_cells = 50, abundances = 0.2,
     univar_strength = 1.2, cluster_scale = 0.1, cell_names = "Tumor",
     n_grid = 64, seed = 3)
   expect_equal(nrow(obj@`Spatial Files`[[1]]), 50)
@@ -84,31 +84,31 @@ test_that("extra short-range component can change bivariate sign", {
   expect_gt(mean_L[which.min(abs(r - 3.0))], 0)
 })
 
-test_that("GenerateMultitypeCores crops fields and is reproducible", {
+test_that("GenerateCellTypeCores crops fields and is reproducible", {
   skip_on_cran()
   win <- spatstat.geom::owin(c(0, 20), c(0, 20))
   sim <- CreateSimulationObject(sims = 1, cell_types = 2, window = win)
-  sim <- GenerateMultitypePattern(sim, n_cells = 1200,
+  sim <- GenerateCellTypes(sim, n_cells = 1200,
     abundances = c(0.15, 0.05), univar_strength = c(1, 0),
     cluster_scale = c(1, 1), shift_mat = matrix(c(0, 0.5, 0.5, 0), 2, 2),
     cell_names = c("Tumor", "Immune"), n_grid = 64, seed = 1)
-  cores1 <- GenerateMultitypeCores(sim, core_size = 5, n_cores = 2, seed = 2)
-  cores2 <- GenerateMultitypeCores(sim, core_size = 5, n_cores = 2, seed = 2)
+  cores1 <- GenerateCellTypeCores(sim, core_size = 5, n_cores = 2, seed = 2)
+  cores2 <- GenerateCellTypeCores(sim, core_size = 5, n_cores = 2, seed = 2)
   expect_s4_class(cores1, "SpatSimObj")
   expect_equal(cores1@Sims, 2)
-  expect_equal(nrow(cores1@Multitype@Diagnostics$cores), 2)
+  expect_equal(nrow(cores1@CellTypes@Diagnostics$cores), 2)
   expect_true(all(vapply(cores1@`Spatial Files`, function(d) all(d$x >= 0 & d$x <= 5 & d$y >= 0 & d$y <= 5), logical(1))))
   expect_identical(cores1@`Spatial Files`, cores2@`Spatial Files`)
-  cores_circle <- GenerateMultitypeCores(sim, core_size = 5, n_cores = 1,
+  cores_circle <- GenerateCellTypeCores(sim, core_size = 5, n_cores = 1,
     shape = "circle", seed = 2)
   expect_equal(spatstat.geom::area.owin(cores_circle@Window), pi * 2.5^2,
     tolerance = 1e-2)
 })
 
-test_that("DrawMultitypeCounts respects bounds and seed", {
+test_that("DrawCellTypeCounts respects bounds and seed", {
   specs <- list(Tumor = 10, Immune = list(min = 3, max = 10, mean = 8))
-  c1 <- DrawMultitypeCounts(9, specs, total_cells = 100, seed = 1)
-  c2 <- DrawMultitypeCounts(9, specs, total_cells = 100, seed = 1)
+  c1 <- DrawCellTypeCounts(9, specs, total_cells = 100, seed = 1)
+  c2 <- DrawCellTypeCounts(9, specs, total_cells = 100, seed = 1)
   expect_identical(c1, c2)
   expect_equal(dim(c1), c(9, 2))
   expect_true(all(c1[, "Immune"] >= 3 & c1[, "Immune"] <= 10))
@@ -121,7 +121,7 @@ test_that("same seed reproduces the same multitype simulation", {
   win <- spatstat.geom::owin(c(0, 10), c(0, 10))
   make_one <- function() {
     obj <- CreateSimulationObject(sims = 2, cell_types = 2, window = win)
-    obj <- GenerateMultitypePattern(obj, n_cells = 500,
+    obj <- GenerateCellTypes(obj, n_cells = 500,
       abundances = c(0.15, 0.05), univar_strength = c(1.2, 0),
       cluster_scale = c(0.65, 0.65), shift_mat = matrix(c(0, 0.5, 0.5, 0), 2, 2),
       cell_names = c("Tumor", "Immune"), n_grid = 64, seed = 7)

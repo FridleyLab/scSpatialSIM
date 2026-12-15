@@ -55,16 +55,16 @@ draw_one_count_spec <- function(spec, n_sims) {
 #'
 #' @return An \code{n_sims x K} integer matrix of target foreground counts,
 #'   with columns named from \code{specs} when names are available. Pass it to
-#'   \code{\link{GenerateMultitypePattern}(counts = ..., n_cells = ...)} to
+#'   \code{\link{GenerateCellTypes}(counts = ..., n_cells = ...)} to
 #'   enforce exact foreground counts.
 #'
 #' @export
 #' @examples
-#' counts <- DrawMultitypeCounts(5,
+#' counts <- DrawCellTypeCounts(5,
 #'   list(Tumor = 900, Immune = list(min = 3, max = 10, mean = 8)),
 #'   total_cells = 1000, seed = 1)
 #' counts
-DrawMultitypeCounts <- function(n_sims, specs, total_cells = NULL, seed = NULL) {
+DrawCellTypeCounts <- function(n_sims, specs, total_cells = NULL, seed = NULL) {
   if (!is.numeric(n_sims) || length(n_sims) != 1 || !is.finite(n_sims) || n_sims < 1) {
     stop("`n_sims` must be a positive integer.")
   }

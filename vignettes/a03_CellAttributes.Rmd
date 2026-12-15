@@ -41,10 +41,10 @@ sim_object_null = CreateSimulationObject(sims = 5, cell_types = 1) %>%
   GenerateSpatialPattern()
 ```
 
-With `GenerateMultitypePattern()`, the clustered scenario uses a positive `univar_strength` while the null scenario sets `univar_strength = 0`. Keep `abundances` fixed between the two scenarios so the comparison isolates spatial clustering rather than cell-type abundance.
+With `GenerateCellTypes()`, the clustered scenario uses a positive `univar_strength` while the null scenario sets `univar_strength = 0`. Keep `abundances` fixed between the two scenarios so the comparison isolates spatial clustering rather than cell-type abundance.
 
 ```{r}
-sim_object_tight = GenerateMultitypePattern(sim_object_tight,
+sim_object_tight = GenerateCellTypes(sim_object_tight,
                                             abundances = 0.2,
                                             univar_strength = 1.2,
                                             cluster_scale = 1.0,
@@ -52,7 +52,7 @@ sim_object_tight = GenerateMultitypePattern(sim_object_tight,
                                             n_grid = 128,
                                             seed = 333)
 
-sim_object_null = GenerateMultitypePattern(sim_object_null,
+sim_object_null = GenerateCellTypes(sim_object_null,
                                            abundances = 0.2,
                                            univar_strength = 0,
                                            cluster_scale = 1.0,

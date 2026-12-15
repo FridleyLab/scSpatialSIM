@@ -13,8 +13,8 @@ summary.SpatSimObj <- function(object, ...){
   s_patterns = length(object@Patterns)
   t_kernels = length(object@Tissue@`Simulated Kernels`)
   h_kernels = length(object@Holes@`Simulated Kernels`)
-  m_types = length(object@Multitype@Parameters$cell_names)
-  m_sims = length(object@Multitype@`Probability Grids`)
+  m_types = length(object@CellTypes@Parameters$cell_names)
+  m_sims = length(object@CellTypes@`Probability Grids`)
 
   cat("Spatial Simulation object for", nsim,"simulated images. Currently, there are:\n")
   cat(paste0("\tWindow: x (", win[1], ",", win[2], "); y (", win[3], ",", win[4],")\n"), sep="")
@@ -22,12 +22,12 @@ summary.SpatSimObj <- function(object, ...){
   cat("\t", t_kernels, " tissue kernels\n", sep="")
   cat("\t", h_kernels, " hole kernels\n", sep="")
   cat("\t", m_sims, " multitype simulations for ", m_types, " cell types\n", sep="")
-  if (m_sims > 0 && length(object@Multitype@Diagnostics$realized_abundances) > 0) {
-    realized <- object@Multitype@Diagnostics$realized_abundances
+  if (m_sims > 0 && length(object@CellTypes@Diagnostics$realized_abundances) > 0) {
+    realized <- object@CellTypes@Diagnostics$realized_abundances
     cat("\tRealized abundances (mean):",
         paste(names(colMeans(realized)), round(colMeans(realized), 3), sep = "=", collapse = ", "),
         "\n")
-    cat("\tMean capping fraction:", round(mean(object@Multitype@Diagnostics$cap_fraction), 5), "\n")
+    cat("\tMean capping fraction:", round(mean(object@CellTypes@Diagnostics$cap_fraction), 5), "\n")
   }
 }
 

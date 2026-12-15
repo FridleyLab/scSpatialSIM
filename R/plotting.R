@@ -16,8 +16,8 @@
 #' @param n_r Number of radii for K/G/L curves.
 #'
 #' @details For multitype plots, `which` selects the simulation and the
-#'   `Multitype` slot must have been populated by
-#'   \code{\link{GenerateMultitypePattern}}. For `whole core`, a single
+#'   `CellTypes` slot must have been populated by
+#'   \code{\link{GenerateCellTypes}}. For `whole core`, a single
 #'   spatial file can be plotted at a time.
 #'
 #' @return A plot or a grid of plots, depending on the input arguments
@@ -47,20 +47,20 @@ PlotSimulation = function(sim_object, nrow = 1, ncol = 1, which = 1, what = "tis
     }
   } else if(what == "multitype points"){
     if(sum(!(which %in% seq(sim_object@`Spatial Files`)))>0) stop("`which` not in Spatial Files")
-    if(!"cell_type" %in% colnames(sim_object@`Spatial Files`[[which]])) stop("Run GenerateMultitypePattern() first")
+    if(!"cell_type" %in% colnames(sim_object@`Spatial Files`[[which]])) stop("Run GenerateCellTypes() first")
   } else if(what == "multitype heatmap"){
-    if(length(sim_object@Multitype@`Probability Grids`) < which) stop("No probability grids; rerun with `store_grids = TRUE`")
-    if(is.null(sim_object@Multitype@`Probability Grids`[[which]])) stop("No probability grids; rerun with `store_grids = TRUE`")
-    if(is.null(sim_object@Multitype@Parameters$x_grid)) stop("Multitype simulation has not been run")
+    if(length(sim_object@CellTypes@`Probability Grids`) < which) stop("No probability grids; rerun with `store_grids = TRUE`")
+    if(is.null(sim_object@CellTypes@`Probability Grids`[[which]])) stop("No probability grids; rerun with `store_grids = TRUE`")
+    if(is.null(sim_object@CellTypes@Parameters$x_grid)) stop("Cell-type simulation has not been run")
   } else if(what %in% c("K curves", "G curves", "L curves")){
     if(length(sim_object@`Spatial Files`) == 0 || !"cell_type" %in% colnames(sim_object@`Spatial Files`[[1]])){
-      stop("Run GenerateMultitypePattern() first")
+      stop("Run GenerateCellTypes() first")
     }
-    if(length(sim_object@Multitype@Correlation) == 0) stop("Multitype simulation has not been run")
+    if(length(sim_object@CellTypes@Correlation) == 0) stop("Cell-type simulation has not been run")
   } else if(what == "whole core"){
     if(length(which) > 1) stop("For whole core, only a single spatial file can be plotted at once")
     if(length(sim_object@`Spatial Files`) < which) stop("Need to simulate cells")
-    if(!"cell_type" %in% colnames(sim_object@`Spatial Files`[[which]])) stop("Run GenerateMultitypePattern() first")
+    if(!"cell_type" %in% colnames(sim_object@`Spatial Files`[[which]])) stop("Run GenerateCellTypes() first")
   } else {
     stop("Please be patient while method is being updated")
   }
@@ -99,9 +99,9 @@ PlotSimulation = function(sim_object, nrow = 1, ncol = 1, which = 1, what = "tis
     if("Tissue Assignment" %in% names(df)) p <- p + ggplot2::facet_wrap(~`Tissue Assignment`)
     p
   } else if(what == "multitype heatmap"){
-    grids <- sim_object@Multitype@`Probability Grids`[[which]]
-    x <- sim_object@Multitype@Parameters$x_grid
-    y <- sim_object@Multitype@Parameters$y_grid
+    grids <- sim_object@CellTypes@`Probability Grids`[[which]]
+    x <- sim_object@CellTypes@Parameters$x_grid
+    y <- sim_object@CellTypes@Parameters$y_grid
     df <- do.call(rbind, lapply(names(grids), function(nm){
       data.frame(x = rep(x, times = length(y)), y = rep(y, each = length(x)),
                  prob = as.vector(grids[[nm]]), cell_type = nm)
@@ -112,12 +112,12 @@ PlotSimulation = function(sim_object, nrow = 1, ncol = 1, which = 1, what = "tis
   } else if(what %in% c("K curves", "G curves", "L curves")){
     stat <- sub(" curves", "", what)
     params <- list(
-      cell_names = sim_object@Multitype@Parameters$cell_names,
-      univar_strength = sim_object@Multitype@Parameters$univar_strength,
-      cluster_scale = sim_object@Multitype@Parameters$cluster_scale,
-      R = sim_object@Multitype@Correlation[[1]]$R,
-      extra_shift_mat = sim_object@Multitype@Parameters$extra_shift_mat,
-      extra_scale = sim_object@Multitype@Parameters$extra_scale
+      cell_names = sim_object@CellTypes@Parameters$cell_names,
+      univar_strength = sim_object@CellTypes@Parameters$univar_strength,
+      cluster_scale = sim_object@CellTypes@Parameters$cluster_scale,
+      R = sim_object@CellTypes@Correlation[[1]]$R,
+      extra_shift_mat = sim_object@CellTypes@Parameters$extra_shift_mat,
+      extra_scale = sim_object@CellTypes@Parameters$extra_scale
     )
     stats <- CalculateSpatialStats(sim_object@`Spatial Files`, stats = stat, r_max = r_max,
                                    n_r = n_r, win = sim_object@Window, params = params)

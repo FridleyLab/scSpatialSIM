@@ -23,14 +23,14 @@ core_inside_window <- function(large_win, cx, cy, core_size, shape) {
 #' Crop a simulated multitype field into core samples
 #'
 #' Takes a \code{SpatSimObj} containing a larger simulated field (from
-#' \code{\link{GenerateMultitypePattern}}) and extracts one or more core
+#' \code{\link{GenerateCellTypes}}) and extracts one or more core
 #' samples, returning a new \code{SpatSimObj} whose simulations are the cores
 #' in a common local window. This models core-to-core heterogeneity caused by
 #' sampling a larger tissue field and avoids re-simulating each core from
 #' scratch.
 #'
 #' @param sim_object A \code{SpatSimObj} with multitype assignments in
-#'   \code{Spatial Files} (run \code{GenerateMultitypePattern()} first).
+#'   \code{Spatial Files} (run \code{GenerateCellTypes()} first).
 #' @param core_size Side length for square cores or diameter for circular
 #'   cores, in the units of the parent window.
 #' @param n_cores Number of cores to extract. Defaults to 1.
@@ -43,7 +43,7 @@ core_inside_window <- function(large_win, cx, cy, core_size, shape) {
 #'
 #' @return A new \code{SpatSimObj} with \code{Sims = n_cores}; each element of
 #'   \code{Spatial Files} is a core in local coordinates. Core metadata is
-#'   stored in \code{Multitype@Diagnostics$cores}. Per-point columns from the
+#'   stored in \code{CellTypes@Diagnostics$cores}. Per-point columns from the
 #'   parent (tissue, holes, probabilities, assignments) are retained.
 #'
 #' @details Cores are centered uniformly at random inside the parent window
@@ -59,13 +59,13 @@ core_inside_window <- function(large_win, cx, cy, core_size, shape) {
 #' @examples
 #' win <- spatstat.geom::owin(c(0, 20), c(0, 20))
 #' sim <- CreateSimulationObject(sims = 1, cell_types = 2, window = win)
-#' sim <- GenerateMultitypePattern(sim, n_cells = 2000,
+#' sim <- GenerateCellTypes(sim, n_cells = 2000,
 #'   abundances = c(0.15, 0.05), univar_strength = c(1.0, 0),
 #'   cluster_scale = c(1, 1), shift_mat = matrix(c(0, 0.5, 0.5, 0), 2, 2),
 #'   cell_names = c("Tumor", "Immune"), n_grid = 64, seed = 1)
-#' cores <- GenerateMultitypeCores(sim, core_size = 5, n_cores = 2, seed = 2)
+#' cores <- GenerateCellTypeCores(sim, core_size = 5, n_cores = 2, seed = 2)
 #' summary(cores)
-GenerateMultitypeCores <- function(sim_object, core_size, n_cores = 1L,
+GenerateCellTypeCores <- function(sim_object, core_size, n_cores = 1L,
                                    shape = c("square", "circle"), seed = NULL,
                                    non_overlap = TRUE, max_attempts = 1000L) {
   if (!methods::is(sim_object, "SpatSimObj")) {
@@ -73,7 +73,7 @@ GenerateMultitypeCores <- function(sim_object, core_size, n_cores = 1L,
   }
   if (length(sim_object@`Spatial Files`) == 0 ||
       !"cell_type" %in% names(sim_object@`Spatial Files`[[1]])) {
-    stop("Run GenerateMultitypePattern() first so the object has `cell_type` assignments.")
+    stop("Run GenerateCellTypes() first so the object has `cell_type` assignments.")
   }
   shape <- match.arg(shape)
   if (!is.numeric(core_size) || length(core_size) != 1 || !is.finite(core_size) || core_size <= 0) {
@@ -106,7 +106,7 @@ GenerateMultitypeCores <- function(sim_object, core_size, n_cores = 1L,
   }
 
   n_parent <- length(sim_object@`Spatial Files`)
-  cell_names <- sim_object@Multitype@Parameters$cell_names
+  cell_names <- sim_object@CellTypes@Parameters$cell_names
   if (is.null(cell_names)) {
     cell_names <- setdiff(unique(as.character(sim_object@`Spatial Files`[[1]]$cell_type)), "Background")
   }
@@ -192,22 +192,22 @@ GenerateMultitypeCores <- function(sim_object, core_size, n_cores = 1L,
   colnames(realized_mat) <- c("Background", cell_names)
   caps <- vapply(seq_len(n_cores), function(i) {
     src <- cores_meta[[i]]$source_sim
-    vals <- sim_object@Multitype@Diagnostics$cap_fraction
+    vals <- sim_object@CellTypes@Diagnostics$cap_fraction
     if (length(vals) >= src) vals[src] else NA_real_
   }, numeric(1))
   conv <- vapply(seq_len(n_cores), function(i) {
     src <- cores_meta[[i]]$source_sim
-    vals <- sim_object@Multitype@Diagnostics$converged
+    vals <- sim_object@CellTypes@Diagnostics$converged
     if (length(vals) >= src) vals[src] else NA
   }, logical(1))
   npts <- vapply(spatial_files, nrow, integer(1))
-  source_cor <- sim_object@Multitype@Correlation
+  source_cor <- sim_object@CellTypes@Correlation
   cors <- lapply(seq_len(n_cores), function(i) {
     src <- cores_meta[[i]]$source_sim
     if (length(source_cor) >= src) source_cor[[src]] else list()
   })
   prob_grids <- vector("list", n_cores)
-  p <- sim_object@Multitype@Parameters
+  p <- sim_object@CellTypes@Parameters
   new_obj <- methods::new("SpatSimObj",
     Window = local_window,
     Sims = n_cores,
@@ -216,7 +216,7 @@ GenerateMultitypeCores <- function(sim_object, core_size, n_cores = 1L,
     Holes = methods::new("Holes", Parameters = sim_object@Holes@Parameters),
     `Spatial Files` = spatial_files
   )
-  new_obj@Multitype <- methods::new("Multitype",
+  new_obj@CellTypes <- methods::new("CellTypes",
     Parameters = list(
       lambda = p$lambda, abundances = p$abundances,
       univar_strength = p$univar_strength, cluster_scale = p$cluster_scale,

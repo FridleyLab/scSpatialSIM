@@ -1,29 +1,29 @@
 test_that("CreateSimulationObject initializes multitype defaults", {
   obj <- CreateSimulationObject(sims = 2, cell_types = 3, window = spatstat.geom::owin(c(0, 10), c(0, 10)))
   expect_s4_class(obj, "SpatSimObj")
-  expect_s4_class(obj@Multitype, "Multitype")
-  p <- obj@Multitype@Parameters
+  expect_s4_class(obj@CellTypes, "CellTypes")
+  p <- obj@CellTypes@Parameters
   expect_equal(length(p$abundances), 3)
   expect_equal(dim(p$shift_mat), c(3, 3))
   expect_true(all(diag(p$shift_mat) == 0))
   expect_equal(p$cell_names, paste0("Type_", 1:3))
 })
 
-test_that("GenerateMultitypePattern populates slots and preserves columns", {
+test_that("GenerateCellTypes populates slots and preserves columns", {
   skip_on_cran()
   win <- spatstat.geom::owin(c(0, 10), c(0, 10))
   obj <- CreateSimulationObject(sims = 2, cell_types = 2, window = win)
   obj <- GenerateSpatialPattern(obj, lambda = 20)
   obj <- GenerateTissue(obj, density_heatmap = FALSE)
   obj <- GenerateHoles(obj, density_heatmap = FALSE)
-  obj <- GenerateMultitypePattern(
+  obj <- GenerateCellTypes(
     obj, abundances = c(0.15, 0.05), univar_strength = c(1.0, 0.0),
     cluster_scale = c(1, 1), shift_mat = matrix(c(0, 0.5, 0.5, 0), 2, 2),
     cell_names = c("Tumor", "Immune"), n_grid = 64, seed = 42
   )
-  expect_length(obj@Multitype@`Probability Grids`, 2)
-  expect_length(obj@Multitype@Correlation, 2)
-  expect_equal(length(obj@Multitype@Parameters$x_grid), 64)
+  expect_length(obj@CellTypes@`Probability Grids`, 2)
+  expect_length(obj@CellTypes@Correlation, 2)
+  expect_equal(length(obj@CellTypes@Parameters$x_grid), 64)
   expect_true(all(c("cell_type", "Cell 1 Assignment", "Cell 2 Assignment",
                     "Tumor", "Immune") %in% names(obj@`Spatial Files`[[1]])))
   expect_true(all(c("Tissue Assignment", "Hole Assignment") %in% names(obj@`Spatial Files`[[1]])))
@@ -32,14 +32,14 @@ test_that("GenerateMultitypePattern populates slots and preserves columns", {
     expect_lt(abs(mean(d$cell_type == "Tumor") - 0.15), 0.03)
     expect_lt(abs(mean(d$cell_type == "Immune") - 0.05), 0.02)
   }
-  expect_lt(mean(obj@Multitype@Diagnostics$cap_fraction), 0.01)
-  expect_error(GenerateMultitypePattern(obj, abundances = c(0.15, 0.05),
+  expect_lt(mean(obj@CellTypes@Diagnostics$cap_fraction), 0.01)
+  expect_error(GenerateCellTypes(obj, abundances = c(0.15, 0.05),
                                         cell_names = c("Tumor", "Immune")),
                "already exists")
-  obj2 <- GenerateMultitypePattern(obj, abundances = c(0.1, 0.1),
+  obj2 <- GenerateCellTypes(obj, abundances = c(0.1, 0.1),
     univar_strength = c(0, 0), cluster_scale = c(1, 1),
     cell_names = c("Tumor", "Immune"), n_grid = 64, overwrite = TRUE, seed = 7)
-  expect_equal(length(obj2@Multitype@Parameters$abundances), 2)
+  expect_equal(length(obj2@CellTypes@Parameters$abundances), 2)
 })
 
 test_that("EstimateSimulationParameters keeps small lambda precision", {
@@ -108,14 +108,14 @@ test_that("Spatial statistics and downstream helpers work on multitype output", 
   win <- spatstat.geom::owin(c(0, 10), c(0, 10))
   obj <- CreateSimulationObject(sims = 1, cell_types = 2, window = win)
   obj <- GenerateSpatialPattern(obj, lambda = 30)
-  obj <- GenerateMultitypePattern(obj, abundances = c(0.2, 0.05),
+  obj <- GenerateCellTypes(obj, abundances = c(0.2, 0.05),
     univar_strength = c(1.2, 0), cluster_scale = c(1, 1),
     shift_mat = matrix(c(0, 0.5, 0.5, 0), 2, 2),
     cell_names = c("A", "B"), n_grid = 64, seed = 5)
   params <- list(cell_names = c("A", "B"),
                  univar_strength = c(1.2, 0),
                  cluster_scale = c(1, 1),
-                 R = obj@Multitype@Correlation[[1]]$R)
+                 R = obj@CellTypes@Correlation[[1]]$R)
   stats <- CalculateSpatialStats(obj@`Spatial Files`[[1]], stats = c("K", "L"),
                                  cell_names = c("A", "B"), win = win, params = params)
   expect_true(all(c("K", "L") %in% stats$stat))

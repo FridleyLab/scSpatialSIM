@@ -19,7 +19,7 @@ Get Simulation Parameters
 }
 \details{
 This function returns parameters stored in the simulation object for
-\code{Tissue}, \code{Holes}, \code{Multitype}, or \code{All}. If no simulation steps have been
+\code{Tissue}, \code{Holes}, \code{CellTypes}, or \code{All}. If no simulation steps have been
 run, the defaults are returned. The defaults are overwritten when new
 parameters are provided at each step.
 }

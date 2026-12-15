@@ -34,7 +34,7 @@ spatial_data = CreateSimulationObject(sims = 1, cell_types = 1) \%>\%
   #make tissues
   GenerateTissue(density_heatmap = FALSE, step_size = 0.1, cores = 1) \%>\%
   #simulate multitype cell labels
-  GenerateMultitypePattern(abundances = 0.1, univar_strength = 1.2,
+  GenerateCellTypes(abundances = 0.1, univar_strength = 1.2,
                            cluster_scale = 0.65, cell_names = "CD3") \%>\%
   #convert to a list of spatial data frames
   CreateSpatialList(single_df = FALSE)

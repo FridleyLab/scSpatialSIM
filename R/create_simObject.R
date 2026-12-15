@@ -27,7 +27,7 @@
 #' \itemize{
 #'  \item A \code{Window} object of class \code{owin}.
 #'  \item An integer \code{Sims} specifying the number of simulations to perform.
-#'  \item A \code{Multitype} object holding the multitype simulation parameters,
+#'  \item A \code{CellTypes} object holding cell-type simulation parameters,
 #'  probability grids, correlation information, and diagnostics.
 #'  \item A \code{Tissue} object of class \code{Tissue1/Tissue2}, representing the Tissue1/Tissue2 components of the simulation.
 #'  \item A \code{Holes} object of class \code{Holes}, representing holes in the simulation.
@@ -75,7 +75,7 @@ CreateSimulationObject = function(window = NULL,
   datClass = methods::new("SpatSimObj", Window = window, Sims = sims)
   shift <- matrix(-1, cell_types, cell_types)
   diag(shift) <- 0
-  datClass@Multitype = methods::new("Multitype", Parameters = list(
+  datClass@CellTypes = methods::new("CellTypes", Parameters = list(
     lambda = NA_real_,
     abundances = rep(0.5 / cell_types, cell_types),
     univar_strength = rep(0, cell_types),
@@ -121,7 +121,7 @@ prototype = list(
   `Density Grids` = list()
 ))
 
-setClass("Multitype", slots = list(
+setClass("CellTypes", slots = list(
   Parameters = "list",
   `Probability Grids` = "list",
   Correlation = "list",
@@ -147,6 +147,6 @@ setClass("SpatSimObj", slots = list(
   Patterns = "list",
   `Tissue` = "Tissue1/Tissue2",
   Holes = "Holes",
-  Multitype = "Multitype",
+  CellTypes = "CellTypes",
   `Spatial Files` = "list"
 ))

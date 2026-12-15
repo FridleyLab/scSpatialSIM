@@ -9,11 +9,12 @@ multitype_palette <- function(cell_names) {
   stats::setNames(cols, c("Background", types))
 }
 
-#' Generate a multitype spatial pattern
+#' Generate cell-type assignments for a spatial point pattern
 #'
-#' Simulates mutually exclusive cell-type labels on the base point pattern of a
-#' \code{SpatSimObj} using a multivariate log-Gaussian Cox process (M-LGCP) with
-#' optional hotspot-focused exclusion/attraction. This replaces the previous
+#' Simulates cell-type labels for one or more cell types on the base point
+#' pattern of a \code{SpatSimObj} using a multivariate log-Gaussian Cox process
+#' (M-LGCP) with optional hotspot-focused exclusion/attraction. A single cell
+#' type is the \code{K = 1} case of the same engine. This replaces the previous
 #' Gaussian-kernel/Dirichlet cell-type model.
 #'
 #' @param sim_object A \code{SpatSimObj} created with
@@ -81,7 +82,7 @@ multitype_palette <- function(cell_names) {
 #'
 #' @return The updated \code{SpatSimObj} with multitype columns added to each
 #'   element of the \code{Spatial Files} slot and diagnostics in the
-#'   \code{Multitype} slot.
+#'   \code{CellTypes} slot.
 #'
 #' @details The engine builds K correlated stationary Gaussian random fields and
 #'   turns them into type-specific intensity multipliers. For a type with
@@ -117,8 +118,8 @@ multitype_palette <- function(cell_names) {
 #'   (\code{counts}); the exact-count allocator uses sequential weighted
 #'   sampling without replacement, so counts are guaranteed but the spatial
 #'   pattern is slightly different from the probability-based exclusive draw.
-#'   \code{\link{DrawMultitypeCounts}} can draw bounded count targets for rare
-#'   types, and \code{\link{GenerateMultitypeCores}} can crop a larger field
+#'   \code{\link{DrawCellTypeCounts}} can draw bounded count targets for rare
+#'   types, and \code{\link{GenerateCellTypeCores}} can crop a larger field
 #'   into multiple core samples.
 #'
 #' @export
@@ -126,12 +127,12 @@ multitype_palette <- function(cell_names) {
 #' @examples
 #' sim <- CreateSimulationObject(sims = 2, cell_types = 2)
 #' sim <- GenerateSpatialPattern(sim, lambda = 30)
-#' sim <- GenerateMultitypePattern(sim, abundances = c(0.15, 0.05),
+#' sim <- GenerateCellTypes(sim, abundances = c(0.15, 0.05),
 #'   univar_strength = c(1.0, 0.0), cluster_scale = c(0.8, 0.8),
 #'   cell_names = c("Tumor", "Immune"),
 #'   shift_mat = matrix(c(0, 0.8, 0.8, 0), 2, 2))
 #' summary(sim)
-GenerateMultitypePattern <- function(sim_object, lambda = NULL, abundances = NULL,
+GenerateCellTypes <- function(sim_object, lambda = NULL, abundances = NULL,
                                      univar_strength = NULL, cluster_scale = NULL,
                                      shift_mat = NULL, cell_names = NULL,
                                      n_grid = NULL, hotspot_quantile = NULL,
@@ -146,7 +147,7 @@ GenerateMultitypePattern <- function(sim_object, lambda = NULL, abundances = NUL
     stop("`sim_object` must be of class 'SpatSimObj'.")
   }
   label_mode <- match.arg(label_mode)
-  p <- sim_object@Multitype@Parameters
+  p <- sim_object@CellTypes@Parameters
   counts_mat <- NULL
   if (!is.null(counts)) {
     if (label_mode == "independent") {
@@ -268,7 +269,7 @@ GenerateMultitypePattern <- function(sim_object, lambda = NULL, abundances = NUL
   if (!use_engine_points && !is.null(n_cells_vec)) {
     rows <- vapply(coords_list, nrow, integer(1))
     if (any(rows != n_cells_vec)) {
-      stop("`n_cells` does not match the existing base point count; use GenerateMultitypePattern with the same point pattern or omit `n_cells`.")
+      stop("`n_cells` does not match the existing base point count; use GenerateCellTypes with the same point pattern or omit `n_cells`.")
     }
   }
   if (!use_engine_points && !is.null(counts_mat)) {
@@ -292,10 +293,10 @@ GenerateMultitypePattern <- function(sim_object, lambda = NULL, abundances = NUL
     })
   }
 
-  has_existing <- length(sim_object@Multitype@`Probability Grids`) > 0 ||
-    length(sim_object@Multitype@Diagnostics) > 0
+  has_existing <- length(sim_object@CellTypes@`Probability Grids`) > 0 ||
+    length(sim_object@CellTypes@Diagnostics) > 0
   if (has_existing && !overwrite) {
-    stop("Multitype simulation already exists and `overwrite == FALSE`.")
+    stop("Cell-type simulation already exists and `overwrite == FALSE`.")
   }
   if (has_existing && overwrite) {
     old_names <- p$cell_names
@@ -382,7 +383,7 @@ GenerateMultitypePattern <- function(sim_object, lambda = NULL, abundances = NUL
     out[names(x)] <- as.numeric(x)
     out
   }))
-    sim_object@Multitype <- methods::new("Multitype",
+    sim_object@CellTypes <- methods::new("CellTypes",
     Parameters = list(
       lambda = lambda,
       abundances = if (!is.null(abundances)) abundances else {

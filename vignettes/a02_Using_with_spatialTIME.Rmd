@@ -41,7 +41,7 @@ sim_object = GenerateTissue(sim_object, density_heatmap = F) %>%
     #create holes
     GenerateHoles(hole_prob = c(0.3, 0.5), density_heatmap = F) %>%
     #Assign cell labels with the multitype engine
-    GenerateMultitypePattern(abundances = 0.2,
+    GenerateCellTypes(abundances = 0.2,
                              univar_strength = 1.2,
                              cluster_scale = 1.0,
                              n_grid = 128,
