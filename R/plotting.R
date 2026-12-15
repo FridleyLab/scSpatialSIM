@@ -115,7 +115,9 @@ PlotSimulation = function(sim_object, nrow = 1, ncol = 1, which = 1, what = "tis
       cell_names = sim_object@Multitype@Parameters$cell_names,
       univar_strength = sim_object@Multitype@Parameters$univar_strength,
       cluster_scale = sim_object@Multitype@Parameters$cluster_scale,
-      R = sim_object@Multitype@Correlation[[1]]$R
+      R = sim_object@Multitype@Correlation[[1]]$R,
+      extra_shift_mat = sim_object@Multitype@Parameters$extra_shift_mat,
+      extra_scale = sim_object@Multitype@Parameters$extra_scale
     )
     stats <- CalculateSpatialStats(sim_object@`Spatial Files`, stats = stat, r_max = r_max,
                                    n_r = n_r, win = sim_object@Window, params = params)

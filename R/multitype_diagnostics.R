@@ -200,7 +200,14 @@ CalculateSpatialStats <- function(data, stats = c("K", "G"), cell_names = NULL,
         idx <- Kdf$pair == pr
         ii <- match(Kdf$type_i[idx][1], params$cell_names)
         jj <- match(Kdf$type_j[idx][1], params$cell_names)
-        Kdf$theoretical[idx] <- theoretical_K(Kdf$r[idx], params$univar_strength[ii], params$univar_strength[jj], params$cluster_scale[ii], params$cluster_scale[jj], params$R[ii, jj])
+        if (!is.null(params$extra_shift_mat)) {
+          Lr <- theoretical_L_minus_r_extended(Kdf$r[idx], params$univar_strength,
+            params$cluster_scale, params$R, params$extra_shift_mat,
+            params$extra_scale, ii, jj)
+          Kdf$theoretical[idx] <- pi * (Lr + Kdf$r[idx])^2
+        } else {
+          Kdf$theoretical[idx] <- theoretical_K(Kdf$r[idx], params$univar_strength[ii], params$univar_strength[jj], params$cluster_scale[ii], params$cluster_scale[jj], params$R[ii, jj])
+        }
       }
     }
     Kdf$diff <- Kdf$value - Kdf$theoretical
@@ -228,7 +235,13 @@ CalculateSpatialStats <- function(data, stats = c("K", "G"), cell_names = NULL,
         idx <- Ldf$pair == pr
         ii <- match(Ldf$type_i[idx][1], params$cell_names)
         jj <- match(Ldf$type_j[idx][1], params$cell_names)
-        Ldf$theoretical[idx] <- theoretical_L_minus_r(Ldf$r[idx], params$univar_strength[ii], params$univar_strength[jj], params$cluster_scale[ii], params$cluster_scale[jj], params$R[ii, jj]) + Ldf$r[idx]
+        if (!is.null(params$extra_shift_mat)) {
+          Ldf$theoretical[idx] <- theoretical_L_minus_r_extended(Ldf$r[idx],
+            params$univar_strength, params$cluster_scale, params$R,
+            params$extra_shift_mat, params$extra_scale, ii, jj) + Ldf$r[idx]
+        } else {
+          Ldf$theoretical[idx] <- theoretical_L_minus_r(Ldf$r[idx], params$univar_strength[ii], params$univar_strength[jj], params$cluster_scale[ii], params$cluster_scale[jj], params$R[ii, jj]) + Ldf$r[idx]
+        }
       }
     }
     Ldf$diff <- Ldf$value - Ldf$theoretical
@@ -246,7 +259,13 @@ CalculateSpatialStats <- function(data, stats = c("K", "G"), cell_names = NULL,
         idx <- pdf$pair == pr
         ii <- match(pdf$type_i[idx][1], params$cell_names)
         jj <- match(pdf$type_j[idx][1], params$cell_names)
-        pdf$theoretical[idx] <- theoretical_pcf(pdf$r[idx], params$univar_strength[ii], params$univar_strength[jj], params$cluster_scale[ii], params$cluster_scale[jj], params$R[ii, jj])
+        if (!is.null(params$extra_shift_mat)) {
+          pdf$theoretical[idx] <- theoretical_pcf_extended(pdf$r[idx],
+            params$univar_strength, params$cluster_scale, params$R,
+            params$extra_shift_mat, params$extra_scale, ii, jj)
+        } else {
+          pdf$theoretical[idx] <- theoretical_pcf(pdf$r[idx], params$univar_strength[ii], params$univar_strength[jj], params$cluster_scale[ii], params$cluster_scale[jj], params$R[ii, jj])
+        }
       }
     }
     pdf$diff <- pdf$value - pdf$theoretical

@@ -66,12 +66,26 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// thin_hardcore_cpp
+LogicalVector thin_hardcore_cpp(const NumericVector& x, const NumericVector& y, double min_dist);
+RcppExport SEXP _scSpatialSIM_thin_hardcore_cpp(SEXP xSEXP, SEXP ySEXP, SEXP min_distSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const NumericVector& >::type x(xSEXP);
+    Rcpp::traits::input_parameter< const NumericVector& >::type y(ySEXP);
+    Rcpp::traits::input_parameter< double >::type min_dist(min_distSEXP);
+    rcpp_result_gen = Rcpp::wrap(thin_hardcore_cpp(x, y, min_dist));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_scSpatialSIM_interp_grid_pts_cpp", (DL_FUNC) &_scSpatialSIM_interp_grid_pts_cpp, 5},
     {"_scSpatialSIM_calibrate_probs_cpp", (DL_FUNC) &_scSpatialSIM_calibrate_probs_cpp, 4},
     {"_scSpatialSIM_sample_labels_cpp", (DL_FUNC) &_scSpatialSIM_sample_labels_cpp, 1},
     {"_scSpatialSIM_theoretical_L_minus_r_cpp", (DL_FUNC) &_scSpatialSIM_theoretical_L_minus_r_cpp, 6},
+    {"_scSpatialSIM_thin_hardcore_cpp", (DL_FUNC) &_scSpatialSIM_thin_hardcore_cpp, 3},
     {NULL, NULL, 0}
 };
 

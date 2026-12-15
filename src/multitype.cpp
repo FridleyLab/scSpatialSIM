@@ -2,6 +2,7 @@
 #include <cmath>
 #include <vector>
 #include <algorithm>
+#include <unordered_map>
 
 using namespace Rcpp;
 
@@ -168,4 +169,52 @@ NumericVector theoretical_L_minus_r_cpp(const NumericVector& r_vals,
     out[i] = L_u[idx] * (1.0 - frac) + L_u[idx + 1] * frac;
   }
   return out;
+}
+
+struct PairHash {
+  std::size_t operator()(const std::pair<int, int>& p) const noexcept {
+    return (static_cast<std::size_t>(static_cast<unsigned int>(p.first)) << 32) ^
+           static_cast<unsigned int>(p.second);
+  }
+};
+
+// Sequential hard-core thinning. Points are checked in the supplied order;
+// the caller should randomize the order for an order-unbiased hard-core
+// process. Returns a logical vector indicating accepted points.
+// [[Rcpp::export]]
+LogicalVector thin_hardcore_cpp(const NumericVector& x,
+                                const NumericVector& y,
+                                double min_dist) {
+  const int n = x.size();
+  LogicalVector keep(n, false);
+  if (min_dist <= 0.0) {
+    std::fill(keep.begin(), keep.end(), true);
+    return keep;
+  }
+  std::unordered_map<std::pair<int, int>, std::vector<int>, PairHash> grid;
+  const double d2 = min_dist * min_dist;
+  for (int i = 0; i < n; ++i) {
+    const int cx = static_cast<int>(std::floor(x[i] / min_dist));
+    const int cy = static_cast<int>(std::floor(y[i] / min_dist));
+    bool ok = true;
+    for (int dx = -1; dx <= 1 && ok; ++dx) {
+      for (int dy = -1; dy <= 1 && ok; ++dy) {
+        auto it = grid.find(std::make_pair(cx + dx, cy + dy));
+        if (it == grid.end()) continue;
+        for (int j : it->second) {
+          const double ddx = x[i] - x[j];
+          const double ddy = y[i] - y[j];
+          if (ddx * ddx + ddy * ddy < d2) {
+            ok = false;
+            break;
+          }
+        }
+      }
+    }
+    if (ok) {
+      keep[i] = true;
+      grid[std::make_pair(cx, cy)].push_back(i);
+    }
+  }
+  return keep;
 }

@@ -17,3 +17,7 @@ theoretical_L_minus_r_cpp <- function(r_vals, sigma_i, sigma_j, phi_i, phi_j, rh
     .Call(`_scSpatialSIM_theoretical_L_minus_r_cpp`, r_vals, sigma_i, sigma_j, phi_i, phi_j, rho_ij)
 }
 
+thin_hardcore_cpp <- function(x, y, min_dist) {
+    .Call(`_scSpatialSIM_thin_hardcore_cpp`, x, y, min_dist)
+}
+

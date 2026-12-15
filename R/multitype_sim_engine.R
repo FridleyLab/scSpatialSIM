@@ -176,6 +176,130 @@ interp_grid_pts <- function(field, x, y, xr, yr) {
     du * dv * field[cbind(i0 + 1, j0 + 1)]
 }
 
+# Pure-R fallback for hard-core thinning (slow; used only when C++ is unavailable).
+thin_hardcore_r <- function(x, y, min_dist) {
+  n <- length(x)
+  keep <- rep(FALSE, n)
+  if (min_dist <= 0) return(rep(TRUE, n))
+  ax <- numeric(n)
+  ay <- numeric(n)
+  m <- 0L
+  d2 <- min_dist^2
+  for (i in seq_len(n)) {
+    if (m > 0) {
+      idx <- seq_len(m)
+      if (any((ax[idx] - x[i])^2 + (ay[idx] - y[i])^2 < d2)) next
+    }
+    m <- m + 1L
+    ax[m] <- x[i]
+    ay[m] <- y[i]
+    keep[i] <- TRUE
+  }
+  keep
+}
+
+# Convert a shift value to a correlation using the same convention as shift_to_cor.
+.shift_to_rho <- function(s) {
+  if (is.na(s) || s < 0) return(0)
+  1 - 2 * min(max(s, 0), 1)
+}
+
+# Add independent pair-specific random fields at an extra spatial scale.
+# Positive rho adds a shared component (attraction at that scale); negative rho
+# adds opposite-sign loadings (segregation at that scale).
+add_extra_grf_components <- function(grf, win, n_grid, extra_shift_mat, extra_scale) {
+  K <- nrow(extra_shift_mat)
+  extra_info <- list()
+  if (K < 2) return(list(grf = grf, extra_info = extra_info))
+  scale_matrix <- is.matrix(extra_scale)
+  for (i in seq_len(K - 1)) {
+    for (j in (i + 1):K) {
+      rho <- .shift_to_rho(extra_shift_mat[i, j])
+      if (abs(rho) < 1e-8) next
+      phi_extra <- if (scale_matrix) extra_scale[i, j] else extra_scale
+      if (!is.finite(phi_extra) || phi_extra <= 0) {
+        stop("`extra_scale` must be positive for every pair used by `extra_shift_mat`.")
+      }
+      wgrf <- sample_correlated_grf(win = win, phi_vec = phi_extra,
+                                    R = matrix(1, 1, 1), n_grid = n_grid)
+      wfield <- wgrf$fields[[1]]
+      a_i <- sqrt(abs(rho))
+      a_j <- sign(rho) * a_i
+      grf$fields[[i]] <- grf$fields[[i]] + a_i * wfield
+      grf$fields[[j]] <- grf$fields[[j]] + a_j * wfield
+      extra_info[[paste(i, j, sep = "_")]] <- list(i = i, j = j, rho = rho, scale = phi_extra)
+    }
+  }
+  list(grf = grf, extra_info = extra_info)
+}
+
+# Build intensity multipliers m_k(x) on points and/or grid, including the
+# hotspot-focused exclusion/attraction rules for univariately unclustered types.
+build_multitype_multipliers <- function(Z, Z_grid, univar_strength, R,
+                                        hotspot_quantile, hot_q = NULL) {
+  K <- length(univar_strength)
+  n_grid <- nrow(Z_grid[[1]])
+  n_pts <- if (is.null(Z)) 0L else nrow(Z)
+  m_pts <- if (is.null(Z)) NULL else matrix(1, nrow = n_pts, ncol = K)
+  m_grid <- lapply(seq_len(K), function(k) matrix(1, n_grid, n_grid))
+  for (k in seq_len(K)) {
+    if (univar_strength[k] > 0) {
+      if (!is.null(Z)) {
+        m_pts[, k] <- exp(univar_strength[k] * pmin(pmax(Z[, k], -4), 4))
+      }
+      m_grid[[k]] <- exp(univar_strength[k] * pmin(pmax(Z_grid[[k]], -4), 4))
+    }
+  }
+  clustered_idx <- which(univar_strength > 0)
+  hot_q_out <- hot_q
+  if (length(clustered_idx) > 0) {
+    if (is.null(hot_q_out)) {
+      hot_q_out <- list()
+      for (j in clustered_idx) {
+        q_vec <- if (is.null(Z)) as.vector(Z_grid[[j]]) else Z[, j]
+        hot_q_out[[as.character(j)]] <- as.numeric(stats::quantile(q_vec, probs = hotspot_quantile, names = FALSE))
+      }
+    }
+    hot_grid <- list()
+    hot_pts <- if (is.null(Z)) NULL else list()
+    for (j in clustered_idx) {
+      qj <- hot_q_out[[as.character(j)]]
+      hot_grid[[as.character(j)]] <- 1 / (1 + exp(-(Z_grid[[j]] - qj) / 0.30))
+      if (!is.null(Z)) {
+        hot_pts[[as.character(j)]] <- 1 / (1 + exp(-(Z[, j] - qj) / 0.30))
+      }
+    }
+    for (k in seq_len(K)) {
+      if (univar_strength[k] == 0) {
+        excl_p <- if (is.null(Z)) NULL else rep(0, n_pts)
+        excl_g <- matrix(0, n_grid, n_grid)
+        has_excl <- FALSE
+        for (j in clustered_idx) {
+          rho_kj <- R[k, j]
+          if (rho_kj < -1e-6) {
+            strength <- (-rho_kj) * 0.95
+            excl_g <- 1 - (1 - excl_g) * (1 - strength * hot_grid[[as.character(j)]])
+            if (!is.null(Z)) {
+              excl_p <- 1 - (1 - excl_p) * (1 - strength * hot_pts[[as.character(j)]])
+            }
+            has_excl <- TRUE
+          } else if (rho_kj > 1e-6) {
+            m_grid[[k]] <- m_grid[[k]] * exp(rho_kj * univar_strength[j] * pmin(pmax(Z_grid[[j]], -4), 4))
+            if (!is.null(Z)) {
+              m_pts[, k] <- m_pts[, k] * exp(rho_kj * univar_strength[j] * pmin(pmax(Z[, j], -4), 4))
+            }
+          }
+        }
+        if (has_excl) {
+          m_grid[[k]] <- m_grid[[k]] * (1 - excl_g)
+          if (!is.null(Z)) m_pts[, k] <- m_pts[, k] * (1 - excl_p)
+        }
+      }
+    }
+  }
+  list(m_pts = m_pts, m_grid = m_grid, hot_q = hot_q_out)
+}
+
 # ------------------------------------------------------------------------------
 # 4. Main Multi-Type Point Pattern Simulator
 # ------------------------------------------------------------------------------
@@ -194,9 +318,16 @@ simulate_multitype_cells <- function(
     seed = NULL,
     cores = 1,                              # reserved for the C++/OpenMP port
     store_grids = TRUE,                     # keep probability grids for plotting
-    use_cpp = TRUE                          # use compiled hot loops when available
+    use_cpp = TRUE,                         # use compiled hot loops when available
+    label_mode = c("exclusive", "independent"),
+    n_cells = NULL,                         # exact total base points (optional)
+    label_counts = NULL,                    # exact foreground counts (exclusive mode)
+    min_dist = NULL,                        # hard-core inhibition distance (optional)
+    extra_shift_mat = NULL,                 # extra pair-specific shift at another scale
+    extra_scale = NULL                      # scale for extra pair fields
 ) {
   if (!is.null(seed)) set.seed(seed)
+  label_mode <- match.arg(label_mode)
 
   if (!spatstat.geom::is.owin(win)) stop("`win` must be a spatstat owin object.")
   if (!is.null(lambda) && (!is.numeric(lambda) || length(lambda) != 1 || !is.finite(lambda) || lambda <= 0)) {
@@ -205,8 +336,11 @@ simulate_multitype_cells <- function(
 
   K <- length(abundances)
   if (K < 1) stop("`abundances` must contain at least one cell type.")
-  if (any(!is.finite(abundances)) || any(abundances <= 0) || sum(abundances) >= 1) {
-    stop("Each abundance must be > 0 and sum(abundances) must be < 1 (for background).")
+  if (any(!is.finite(abundances)) || any(abundances <= 0) || sum(abundances) > 1) {
+    stop("Each abundance must be > 0 and sum(abundances) must be <= 1.")
+  }
+  if (sum(abundances) >= 1 && label_mode == "exclusive" && is.null(label_counts)) {
+    stop("In exclusive mode sum(abundances) must be < 1 unless `label_counts` is supplied (no background).")
   }
   if (length(univar_strength) == 1) univar_strength <- rep(univar_strength, K)
   if (length(cluster_scale) == 1) cluster_scale <- rep(cluster_scale, K)
@@ -234,6 +368,69 @@ simulate_multitype_cells <- function(
   }
   if (max(abs(shift_mat - t(shift_mat))) > 1e-8) {
     stop("`shift_mat` must be symmetric.")
+  }
+
+  if (!is.null(extra_shift_mat)) {
+    if (!is.matrix(extra_shift_mat) || nrow(extra_shift_mat) != K || ncol(extra_shift_mat) != K) {
+      stop("`extra_shift_mat` must be a K x K matrix.")
+    }
+    if (any(!is.finite(extra_shift_mat)) || any(extra_shift_mat < -1 | extra_shift_mat > 1)) {
+      stop("`extra_shift_mat` entries must be in [-1, 1].")
+    }
+    if (max(abs(extra_shift_mat - t(extra_shift_mat))) > 1e-8) {
+      stop("`extra_shift_mat` must be symmetric.")
+    }
+    if (is.null(extra_scale)) stop("`extra_scale` is required when `extra_shift_mat` is supplied.")
+    if (is.matrix(extra_scale)) {
+      if (nrow(extra_scale) != K || ncol(extra_scale) != K) {
+        stop("`extra_scale` matrix must be K x K.")
+      }
+      vals <- extra_scale[!is.na(extra_scale)]
+      if (any(!is.finite(vals)) || any(vals <= 0)) stop("`extra_scale` entries must be positive.")
+    } else if (!is.numeric(extra_scale) || length(extra_scale) != 1 ||
+               !is.finite(extra_scale) || extra_scale <= 0) {
+      stop("`extra_scale` must be a positive scalar or K x K matrix.")
+    }
+  }
+
+  if (!is.null(min_dist)) {
+    if (!is.numeric(min_dist) || length(min_dist) != 1 || !is.finite(min_dist) || min_dist < 0) {
+      stop("`min_dist` must be a single non-negative number.")
+    }
+    if (min_dist == 0) min_dist <- NULL
+  }
+
+  if (!is.null(n_cells)) {
+    if (!is.numeric(n_cells) || length(n_cells) != 1 || !is.finite(n_cells) || n_cells < 1) {
+      stop("`n_cells` must be a single positive number.")
+    }
+    n_cells <- as.integer(round(n_cells))
+    if (!is.null(base_pts)) stop("Use either `base_pts` or `n_cells`, not both.")
+    if (label_mode == "independent") {
+      stop("`n_cells` is not supported with `label_mode = 'independent'`; the Cox process determines its own point count.")
+    }
+  }
+
+  if (!is.null(label_counts)) {
+    if (label_mode == "independent") {
+      stop("`label_counts` is not supported with `label_mode = 'independent'`.")
+    }
+    if (!is.numeric(label_counts) || length(label_counts) != K ||
+        any(!is.finite(label_counts)) || any(label_counts < 0) ||
+        any(label_counts != round(label_counts))) {
+      stop("`label_counts` must be a length-K vector of non-negative integers.")
+    }
+    label_counts <- as.integer(round(label_counts))
+    if (sum(label_counts) <= 0) stop("`label_counts` must contain at least one cell.")
+    if (is.null(base_pts) && is.null(n_cells)) n_cells <- sum(label_counts)
+    if (!is.null(n_cells) && sum(label_counts) > n_cells) {
+      stop("`sum(label_counts)` must be <= `n_cells`.")
+    }
+  }
+
+  if (label_mode == "independent") {
+    if (!is.null(base_pts)) stop("`label_mode = 'independent'` does not use `base_pts`; omit it.")
+    if (isTRUE(gridded)) stop("`label_mode = 'independent'` does not support `gridded = TRUE`.")
   }
 
   if (!is.numeric(n_grid) || length(n_grid) != 1 || !is.finite(n_grid) || n_grid < 16) {
@@ -277,10 +474,140 @@ simulate_multitype_cells <- function(
   cor_info <- shift_to_cor(shift_mat)
   R <- cor_info$R
 
+  # 1b. Independent-Cox (non-exclusive) mode: each type is its own Cox process
+  # and the types are combined as a marked superposition with no Background
+  # competition and no label saturation. The candidate process is homogeneous at
+  # an upper-bound rate and is thinned by the summed type/background intensity.
+  if (label_mode == "independent") {
+    grf <- sample_correlated_grf(win = win, phi_vec = cluster_scale, R = R, n_grid = n_grid)
+    extra_info <- list()
+    if (!is.null(extra_shift_mat)) {
+      ex <- add_extra_grf_components(grf, win, n_grid, extra_shift_mat, extra_scale)
+      grf <- ex$grf
+      extra_info <- ex$extra_info
+    }
+    Z_grid <- vector("list", K)
+    for (k in seq_len(K)) {
+      fk <- grf$fields[[k]]
+      mu <- mean(fk)
+      sd <- stats::sd(as.vector(fk))
+      if (!is.finite(sd) || sd < 1e-12) sd <- 1
+      Z_grid[[k]] <- (fk - mu) / sd
+      grf$fields[[k]] <- Z_grid[[k]]
+    }
+    mult_g <- build_multitype_multipliers(NULL, Z_grid, univar_strength, R, hotspot_quantile)
+    norm_k <- vapply(seq_len(K), function(k) mean(mult_g$m_grid[[k]]), numeric(1))
+    if (any(!is.finite(norm_k)) || any(norm_k <= 0)) stop("Could not normalize a type intensity field.")
+    m_grid <- lapply(seq_len(K), function(k) mult_g$m_grid[[k]] / norm_k[k])
+    lambda_bg <- lambda * max(0, 1 - sum(abundances))
+    lambda_grid <- lambda_bg + lambda * Reduce("+", lapply(seq_len(K), function(k) abundances[k] * m_grid[[k]]))
+    lambda_max <- max(lambda_grid)
+    if (!is.finite(lambda_max) || lambda_max <= 0) stop("Could not determine a finite maximum candidate intensity.")
+    pp_cand <- spatstat.random::rpoispp(lambda = lambda_max, win = win)
+    x <- pp_cand$x
+    y <- pp_cand$y
+    if (!is.null(min_dist) && length(x) > 0) {
+      ord <- sample.int(length(x))
+      keep_hc <- if (use_cpp) thin_hardcore_cpp(x[ord], y[ord], min_dist) else thin_hardcore_r(x[ord], y[ord], min_dist)
+      x <- x[ord][keep_hc]
+      y <- y[ord][keep_hc]
+    }
+    n_pts <- length(x)
+    if (n_pts == 0) stop("Independent mode produced no candidate points; check lambda and min_dist.")
+    Z_pts <- matrix(0, nrow = n_pts, ncol = K)
+    for (k in seq_len(K)) {
+      Z_pts[, k] <- if (use_cpp) {
+        interp_grid_pts_cpp(grf$fields[[k]], x, y, grf$xr, grf$yr)
+      } else {
+        interp_grid_pts(grf$fields[[k]], x, y, grf$xr, grf$yr)
+      }
+    }
+    mult_p <- build_multitype_multipliers(Z_pts, Z_grid, univar_strength, R, hotspot_quantile, hot_q = mult_g$hot_q)
+    m_pts <- mult_p$m_pts
+    for (k in seq_len(K)) m_pts[, k] <- m_pts[, k] / norm_k[k]
+    int_types <- lambda * sweep(m_pts, 2, abundances, "*")
+    total_lab <- lambda_bg + rowSums(int_types)
+    p_type <- int_types / lambda_max
+    p_bg <- rep(lambda_bg / lambda_max, n_pts)
+    p_drop <- pmax(1 - p_bg - rowSums(p_type), 0)
+    full_probs <- cbind(p_bg, p_type, p_drop)
+    full_probs[full_probs < 0] <- 0
+    full_probs <- full_probs / pmax(rowSums(full_probs), 1e-12)
+    lab_idx <- if (use_cpp) {
+      sample_labels_cpp(full_probs)
+    } else {
+      cum_p <- t(apply(full_probs, 1, cumsum))
+      u <- stats::runif(nrow(full_probs))
+      max.col(u < cum_p, ties.method = "first")
+    }
+    keep_cell <- lab_idx != (K + 2L)
+    x <- x[keep_cell]
+    y <- y[keep_cell]
+    lab_idx <- lab_idx[keep_cell]
+    n_pts <- length(x)
+    if (n_pts == 0) stop("Independent mode produced no labeled cells; check lambda, abundances and min_dist.")
+    probs <- p_type[keep_cell, , drop = FALSE]
+    all_levels <- c("Background", cell_names)
+    labels <- factor(all_levels[lab_idx], levels = all_levels)
+    if (store_grids) {
+      prob_grids <- lapply(seq_len(K), function(k) {
+        lambda * abundances[k] * m_grid[[k]] / pmax(lambda_grid, 1e-12)
+      })
+      names(prob_grids) <- cell_names
+    } else {
+      prob_grids <- NULL
+    }
+    pp <- spatstat.geom::ppp(x = x, y = y, window = win, marks = labels)
+    df <- data.frame(x = x, y = y, cell_type = as.character(labels), stringsAsFactors = FALSE)
+    for (k in seq_len(K)) df[[cell_names[k]]] <- as.integer(labels == cell_names[k])
+    realized_abund <- prop.table(table(labels))
+    return(list(
+      ppp = pp,
+      df = df,
+      probs = probs,
+      prob_grids = prob_grids,
+      x_grid = grf$x_grid,
+      y_grid = grf$y_grid,
+      realized_abundances = realized_abund,
+      cap_fraction = 0,
+      converged = TRUE,
+      n_points = n_pts,
+      seed = seed,
+      cor_info = cor_info,
+      params = list(
+        win = win,
+        lambda = lambda,
+        lambda_realized = n_pts / spatstat.geom::area.owin(win),
+        abundances = abundances,
+        univar_strength = univar_strength,
+        cluster_scale = cluster_scale,
+        shift_mat = shift_mat,
+        cell_names = cell_names,
+        n_grid = n_grid,
+        hotspot_quantile = hotspot_quantile,
+        gridded = gridded,
+        cores = cores,
+        store_grids = store_grids,
+        use_cpp = use_cpp,
+        label_mode = label_mode,
+        min_dist = min_dist,
+        extra_shift_mat = extra_shift_mat,
+        extra_scale = extra_scale,
+        extra_info = extra_info,
+        seed = seed,
+        call = match.call()
+      )
+    ))
+  }
+
   # 2. Generate (or reuse) base cell locations
   if (!is.null(base_pts)) {
     x <- base_pts$x
     y <- base_pts$y
+  } else if (!is.null(n_cells)) {
+    pp_base <- spatstat.random::runifpoint(n = n_cells, win = win)
+    x <- pp_base$x
+    y <- pp_base$y
   } else if (gridded) {
     area_w <- spatstat.geom::area.owin(win)
     n_target <- round(lambda * area_w)
@@ -296,10 +623,29 @@ simulate_multitype_cells <- function(
     x <- pp_base$x
     y <- pp_base$y
   }
+  if (!is.null(min_dist) && length(x) > 0) {
+    ord <- sample.int(length(x))
+    keep_hc <- if (use_cpp) {
+      thin_hardcore_cpp(x[ord], y[ord], min_dist)
+    } else {
+      thin_hardcore_r(x[ord], y[ord], min_dist)
+    }
+    x <- x[ord][keep_hc]
+    y <- y[ord][keep_hc]
+  }
+  if (!is.null(label_counts) && sum(label_counts) > length(x)) {
+    stop("`sum(label_counts)` exceeds the number of base points after optional hard-core thinning.")
+  }
   n_pts <- length(x)
 
   # 3. Sample correlated stationary GRFs and evaluate at cell locations & grid
   grf <- sample_correlated_grf(win = win, phi_vec = cluster_scale, R = R, n_grid = n_grid)
+  extra_info <- list()
+  if (!is.null(extra_shift_mat)) {
+    ex <- add_extra_grf_components(grf, win, n_grid, extra_shift_mat, extra_scale)
+    grf <- ex$grf
+    extra_info <- ex$extra_info
+  }
   Z <- matrix(0, nrow = n_pts, ncol = K)
   Z_grid <- vector("list", K)
 
@@ -316,66 +662,22 @@ simulate_multitype_cells <- function(
     Z_grid[[k]] <- (grf$fields[[k]] - mu_z) / sd_z
   }
 
-  # 4. Build spatial intensity multipliers m_k(x) >= 0 (on points AND on heatmap grid)
-  m_pts <- matrix(1, nrow = n_pts, ncol = K)
-  m_grid <- lapply(seq_len(K), function(k) matrix(1, n_grid, n_grid))
-
-  for (k in seq_len(K)) {
-    if (univar_strength[k] > 0) {
-      m_pts[, k] <- exp(univar_strength[k] * pmin(pmax(Z[, k], -4), 4))
-      m_grid[[k]] <- exp(univar_strength[k] * pmin(pmax(Z_grid[[k]], -4), 4))
-    }
-  }
-
-  # 5. Hotspot-focused exclusion/attraction for non-clustered types (sigma_k == 0)
-  #    Allows strong segregation from clustered types WITHOUT inducing univariate clustering!
-  clustered_idx <- which(univar_strength > 0)
-  if (length(clustered_idx) > 0) {
-    hot_pts <- list()
-    hot_grid <- list()
-    for (j in clustered_idx) {
-      qj <- as.numeric(stats::quantile(Z[, j], probs = hotspot_quantile))
-      hot_pts[[as.character(j)]] <- 1 / (1 + exp(-(Z[, j] - qj) / 0.30))
-      hot_grid[[as.character(j)]] <- 1 / (1 + exp(-(Z_grid[[j]] - qj) / 0.30))
-    }
-
-    for (k in seq_len(K)) {
-      if (univar_strength[k] == 0) {
-        excl_p <- rep(0, n_pts)
-        excl_g <- matrix(0, n_grid, n_grid)
-        has_excl <- FALSE
-
-        for (j in clustered_idx) {
-          rho_kj <- R[k, j]
-          if (rho_kj < -1e-6) {
-            # Union of exclusions avoids over-widening holes when j1 & j2 colocalize
-            strength <- (-rho_kj) * 0.95
-            excl_p <- 1 - (1 - excl_p) * (1 - strength * hot_pts[[as.character(j)]])
-            excl_g <- 1 - (1 - excl_g) * (1 - strength * hot_grid[[as.character(j)]])
-            has_excl <- TRUE
-          } else if (rho_kj > 1e-6) {
-            # Colocalizing a non-clustered type with a clustered type inherits clustering
-            m_pts[, k] <- m_pts[, k] * exp(rho_kj * univar_strength[j] * pmin(pmax(Z[, j], -4), 4))
-            m_grid[[k]] <- m_grid[[k]] * exp(rho_kj * univar_strength[j] * pmin(pmax(Z_grid[[j]], -4), 4))
-          }
-        }
-        if (has_excl) {
-          m_pts[, k] <- m_pts[, k] * (1 - excl_p)
-          m_grid[[k]] <- m_grid[[k]] * (1 - excl_g)
-        }
-      }
-    }
-  }
+  # 4-5. Build spatial intensity multipliers m_k(x) >= 0 on points and grid,
+  # including hotspot-focused exclusion/attraction for non-clustered types.
+  mult <- build_multitype_multipliers(Z, Z_grid, univar_strength, R, hotspot_quantile)
+  m_pts <- mult$m_pts
+  m_grid <- mult$m_grid
 
   # 6. Exact marginal abundance calibration (background absorbs variation; no softmax repulsion!)
+  calib_abund <- if (!is.null(label_counts)) label_counts / n_pts else abundances
   if (use_cpp) {
-    cal <- calibrate_probs_cpp(m_pts, abundances)
+    cal <- calibrate_probs_cpp(m_pts, calib_abund)
     probs <- cal$probs
     c_scale <- cal$c_scale
     cap_fraction <- cal$cap_fraction
     converged <- cal$converged
   } else {
-    c_scale <- abundances / colMeans(m_pts)
+    c_scale <- calib_abund / colMeans(m_pts)
     converged <- FALSE
     for (iter in seq_len(120)) {
       raw_p <- sweep(m_pts, 2, c_scale, "*")
@@ -383,11 +685,11 @@ simulate_multitype_cells <- function(
       cap_factor <- ifelse(tot_p > 1, 1 / tot_p, 1)
       probs <- raw_p * cap_factor
       mean_p <- colMeans(probs)
-      if (max(abs(mean_p - abundances)) < 1e-7) {
+      if (max(abs(mean_p - calib_abund)) < 1e-7) {
         converged <- TRUE
         break
       }
-      c_scale <- c_scale * (abundances / pmax(mean_p, 1e-12))
+      c_scale <- c_scale * (calib_abund / pmax(mean_p, 1e-12))
     }
     cap_fraction <- mean(rowSums(sweep(m_pts, 2, c_scale, "*")) > 1)
   }
@@ -405,15 +707,38 @@ simulate_multitype_cells <- function(
   }
 
   # 7. Sample mutually exclusive cell labels (Background + Type_1..Type_K)
-  p_bg <- pmax(1 - rowSums(probs), 0)
-  full_probs <- cbind(p_bg, probs)
-  full_probs <- full_probs / rowSums(full_probs)
-  lab_idx <- if (use_cpp) {
-    sample_labels_cpp(full_probs)
+  if (!is.null(label_counts)) {
+    # Exact foreground counts by sequential weighted allocation without
+    # replacement; remaining points become Background.
+    labels_idx <- rep(1L, n_pts)
+    remaining <- seq_len(n_pts)
+    type_order <- if (K > 1) sample.int(K) else 1L
+    for (k in type_order) {
+      need <- label_counts[k]
+      if (need <= 0) next
+      if (need > length(remaining)) stop("Not enough remaining points for `label_counts`.")
+      w <- pmax(m_pts[remaining, k], 0)
+      if (sum(w) <= 0) stop("A type has zero selection weight for exact `label_counts`; check parameters.")
+      pick <- if (need == length(remaining)) seq_along(remaining) else
+        sample.int(length(remaining), size = need, replace = FALSE, prob = w)
+      chosen <- remaining[pick]
+      labels_idx[chosen] <- k + 1L
+      remaining <- remaining[-pick]
+    }
+    lab_idx <- labels_idx
+    cap_fraction <- 0
+    converged <- TRUE
   } else {
-    cum_p <- t(apply(full_probs, 1, cumsum))
-    u <- stats::runif(n_pts)
-    max.col(u < cum_p, ties.method = "first")
+    p_bg <- pmax(1 - rowSums(probs), 0)
+    full_probs <- cbind(p_bg, probs)
+    full_probs <- full_probs / rowSums(full_probs)
+    lab_idx <- if (use_cpp) {
+      sample_labels_cpp(full_probs)
+    } else {
+      cum_p <- t(apply(full_probs, 1, cumsum))
+      u <- stats::runif(n_pts)
+      max.col(u < cum_p, ties.method = "first")
+    }
   }
   all_levels <- c("Background", cell_names)
   labels <- factor(all_levels[lab_idx], levels = all_levels)
@@ -456,6 +781,13 @@ simulate_multitype_cells <- function(
       cores = cores,
       store_grids = store_grids,
       use_cpp = use_cpp,
+      label_mode = label_mode,
+      n_cells = n_cells,
+      label_counts = label_counts,
+      min_dist = min_dist,
+      extra_shift_mat = extra_shift_mat,
+      extra_scale = extra_scale,
+      extra_info = extra_info,
       seed = seed,
       call = match.call()
     )
@@ -480,6 +812,84 @@ theoretical_L_minus_r <- function(r_vals, sigma_i, sigma_j, phi_i, phi_j, rho_ij
   K_u <- c(0, cumsum(0.5 * (integrand[-length(u)] + integrand[-1]) * du))
   L_minus_r_u <- sqrt(K_u / pi) - u
   stats::approx(u, L_minus_r_u, xout = r_vals)$y
+}
+
+.extra_scale_entry <- function(extra_scale, i, j) {
+  if (is.matrix(extra_scale)) extra_scale[i, j] else extra_scale
+}
+
+.extended_base_cov <- function(u, a, b, phi, R) {
+  if (a == b) {
+    exp(-(u^2) / (2 * phi[a]^2))
+  } else {
+    phi2_sum <- phi[a]^2 + phi[b]^2
+    amp <- (2 * phi[a] * phi[b]) / phi2_sum
+    R[a, b] * amp * exp(-(u^2) / phi2_sum)
+  }
+}
+
+.extended_extra_cov <- function(u, a, b, extra_shift_mat, extra_scale) {
+  if (is.null(extra_shift_mat)) return(0)
+  K <- nrow(extra_shift_mat)
+  total <- 0
+  if (a == b) {
+    for (p in seq_len(K - 1)) {
+      for (q in (p + 1):K) {
+        if (!(p == a || q == a)) next
+        rho <- .shift_to_rho(extra_shift_mat[p, q])
+        if (abs(rho) < 1e-8) next
+        s <- .extra_scale_entry(extra_scale, p, q)
+        if (!is.finite(s) || s <= 0) stop("Invalid extra_scale for an active extra interaction.")
+        total <- total + abs(rho) * exp(-(u^2) / (2 * s^2))
+      }
+    }
+  } else {
+    rho <- .shift_to_rho(extra_shift_mat[a, b])
+    if (abs(rho) >= 1e-8) {
+      s <- .extra_scale_entry(extra_scale, a, b)
+      if (!is.finite(s) || s <= 0) stop("Invalid extra_scale for an active extra interaction.")
+      total <- total + rho * exp(-(u^2) / (2 * s^2))
+    }
+  }
+  total
+}
+
+# Analytical M-LGCP L(r) - r with optional extra pair-specific scale components.
+# The extra components are standardized by the approximate total point variance
+# (base variance 1 plus the absolute extra loadings incident on each type).
+theoretical_L_minus_r_extended <- function(r_vals, sigma, phi, R,
+                                           extra_shift_mat = NULL,
+                                           extra_scale = NULL, i, j) {
+  if (sigma[i] == 0 || sigma[j] == 0) return(rep(0, length(r_vals)))
+  r_max <- max(r_vals)
+  if (r_max <= 0) return(rep(0, length(r_vals)))
+  v_i <- .extended_base_cov(0, i, i, phi, R) +
+    .extended_extra_cov(0, i, i, extra_shift_mat, extra_scale)
+  v_j <- .extended_base_cov(0, j, j, phi, R) +
+    .extended_extra_cov(0, j, j, extra_shift_mat, extra_scale)
+  u <- seq(0, r_max, length.out = 300)
+  du <- u[2] - u[1]
+  cov_raw <- .extended_base_cov(u, i, j, phi, R) +
+    .extended_extra_cov(u, i, j, extra_shift_mat, extra_scale)
+  cov_norm <- cov_raw / sqrt(v_i * v_j)
+  g_u <- exp(sigma[i] * sigma[j] * cov_norm)
+  integrand <- 2 * pi * u * g_u
+  K_u <- c(0, cumsum(0.5 * (integrand[-length(u)] + integrand[-1]) * du))
+  L_minus_r_u <- sqrt(K_u / pi) - u
+  stats::approx(u, L_minus_r_u, xout = r_vals)$y
+}
+
+theoretical_pcf_extended <- function(r_vals, sigma, phi, R,
+                                     extra_shift_mat = NULL,
+                                     extra_scale = NULL, i, j) {
+  if (sigma[i] == 0 || sigma[j] == 0) return(rep(1, length(r_vals)))
+  v_i <- .extended_base_cov(0, i, i, phi, R) +
+    .extended_extra_cov(0, i, i, extra_shift_mat, extra_scale)
+  v_j <- .extended_base_cov(0, j, j, phi, R) +
+    .extended_extra_cov(0, j, j, extra_shift_mat, extra_scale)
+  cov_raw <- .extended_base_cov(r_vals, i, j, phi, R) +
+    .extended_extra_cov(r_vals, i, j, extra_shift_mat, extra_scale)
+  exp(sigma[i] * sigma[j] * cov_raw / sqrt(v_i * v_j))
 }
 
 # ------------------------------------------------------------------------------

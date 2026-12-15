@@ -110,6 +110,8 @@ PlotSimulation(sim_object, which = 1:8, ncol = 2, nrow = 2, what = "hole heatmap
 
 Next we assign cell phenotypes with `GenerateMultitypePattern()`. The `abundances` argument sets the target foreground proportions. Labels are assigned exclusively, so an explicit Background class absorbs the remaining cells. The requested marginal abundances are matched by a calibration step, and the realized abundances and capping diagnostics are stored in the object.
 
+This single-type example uses `cell_types = 1` and the same `GenerateMultitypePattern()` function as the multitype examples; there is no separate Gaussian-kernel cell-type path. The difference is only that `K = 1`, so `shift_mat` is irrelevant.
+
 The two univariate parameters are easy to confuse, so it is worth being explicit about what they do:
 
 - `cluster_scale` (`phi`) is the **cluster size/scale**, in the units of the simulation window. It is the spatial correlation length of the random field, so it controls how wide the hot and cold regions are. Larger `phi` gives broader, smoother patches; smaller `phi` gives finer, more fragmented patches. It is isotropic, and it is the closest analogue to the standard deviation of a Gaussian kernel in the old cell-type model.

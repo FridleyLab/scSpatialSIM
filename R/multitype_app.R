@@ -231,6 +231,7 @@ multitype_app_ui <- function(presets) {
         shiny::div(class = "chk-row",
           shiny::checkboxInput("showBg", "Show Background", value = TRUE),
           shiny::checkboxInput("showTheory", "M-LGCP Theory", value = TRUE),
+          shiny::checkboxInput("showReal", "Real data overlay", value = TRUE),
           shiny::selectInput("heatType", "Heatmap", choices = c("None" = 0, "p(Type 1)" = 1, "p(Type 2)" = 2, "p(Type 3)" = 3, "p(Type 4)" = 4, "p(Type 5)" = 5), selected = 0, width = "150px")
         ),
         shiny::htmlOutput("bgInfo"),
@@ -281,7 +282,10 @@ multitype_app_ui <- function(presets) {
         ),
         shiny::div(class = "card",
           shiny::tags$h2("Univariate & Bivariate Besag's L(r) - r", shiny::tags$span(class = "sub", shiny::textOutput("LMeta", inline = TRUE))),
-          shiny::plotOutput("Lgrid", height = "880px")
+          shiny::plotOutput("Lgrid", height = "880px"),
+          shiny::div(class = "hint",
+            shiny::HTML("Uploaded real data (amber line) are shown using the same translation-corrected Besag's L(r) - r estimand as the simulation, with theoretical CSR = 0. This is not the same as spatialTIME's exact-CSR-centred K statistic or a permutation-free G statistic; those use different centring/reference definitions.")
+          )
         )
       )
     )
@@ -291,6 +295,7 @@ multitype_app_ui <- function(presets) {
 multitype_app_server <- function(input, output, session) {
   presets <- multitype_app_presets()
   csv_msg <- shiny::reactiveVal("")
+  real_curves <- shiny::reactiveVal(NULL)
 
   apply_preset <- function(idx) {
     p <- presets[[idx]]
@@ -474,7 +479,12 @@ multitype_app_server <- function(input, output, session) {
     res <- sim_result()
     shiny::req(isTRUE(res$ok))
     n <- res$params$nRep
-    sprintf("%d replicate%s | r in [0, %.2f]", n, if (n > 1) "s" else "", res$r_max)
+    txt <- sprintf("%d replicate%s | r in [0, %.2f]", n, if (n > 1) "s" else "", res$r_max)
+    real <- real_curves()
+    if (isTRUE(input$showReal) && !is.null(real)) {
+      txt <- paste0(txt, sprintf(" | real: %s (n=%d)", real$source, real$n))
+    }
+    txt
   })
 
   output$abundTable <- shiny::renderTable({
@@ -527,6 +537,8 @@ multitype_app_server <- function(input, output, session) {
     res <- sim_result()
     shiny::req(isTRUE(res$ok))
     show_theory <- isTRUE(input$showTheory)
+    real <- real_curves()
+    show_real <- isTRUE(input$showReal) && !is.null(real)
     L <- res$L
     keys <- L[!duplicated(L$pair_display), c("pair_display", "type_i", "type_j", "kind")]
     plots <- lapply(seq_len(nrow(keys)), function(idx) {
@@ -540,8 +552,16 @@ multitype_app_server <- function(input, output, session) {
       if (show_theory) {
         p <- p + ggplot2::geom_line(ggplot2::aes(y = theory), colour = "#f8fafc", linetype = "dotted", linewidth = 0.5)
       }
-      p + ggplot2::geom_line(ggplot2::aes(y = mean), colour = col, linewidth = 0.9) +
-        ggplot2::labs(title = key$pair_display, subtitle = sprintf("peak: %+.3f", peak)) +
+      p <- p + ggplot2::geom_line(ggplot2::aes(y = mean), colour = col, linewidth = 0.9)
+      if (show_real) {
+        dr <- real$L[real$L$type_i == key$type_i & real$L$type_j == key$type_j &
+                       real$L$kind == key$kind, , drop = FALSE]
+        if (nrow(dr) > 0) {
+          p <- p + ggplot2::geom_line(data = dr, ggplot2::aes(x = r, y = L_minus_r),
+                                      colour = "#fbbf24", linewidth = 0.8)
+        }
+      }
+      p + ggplot2::labs(title = key$pair_display, subtitle = sprintf("peak: %+.3f", peak)) +
         multitype_app_theme()
     })
     if (length(plots) == 1) {
@@ -572,6 +592,7 @@ multitype_app_server <- function(input, output, session) {
 
   shiny::observeEvent(input$csvFile, {
     shiny::req(input$csvFile)
+    real_curves(NULL)
     tryCatch({
       dat <- utils::read.csv(input$csvFile$datapath, check.names = FALSE, stringsAsFactors = FALSE)
       if (!all(c("x", "y", "cell_type") %in% names(dat))) {
@@ -600,6 +621,15 @@ multitype_app_server <- function(input, output, session) {
       K <- length(fg)
       abund_pct <- vapply(fg, function(t) mean(dat2$cell_type == t) * 100, numeric(1))
       shift_est <- est$shift_mat
+      r_max_real <- min(round(W * 0.2, 2), W * 0.25)
+      pp_real <- spatstat.geom::ppp(dat2$x, dat2$y, window = win,
+                                    marks = factor(dat2$cell_type))
+      real_L <- compute_all_L(pp_real, fg, r_max = r_max_real, n_r = 26)
+      real_L$type_i <- paste0("Type_", match(real_L$type_i, fg))
+      real_L$type_j <- paste0("Type_", match(real_L$type_j, fg))
+      real_L$pair <- mapply(multitype_app_display_pair, real_L$type_i, real_L$type_j, real_L$kind)
+      real_curves(list(L = real_L, source = input$csvFile$name, n = nrow(dat2),
+                       W = W, r_max = r_max_real))
       shiny::updateNumericInput(session, "K", value = K)
       shiny::updateNumericInput(session, "W", value = W)
       shiny::updateNumericInput(session, "N", value = nrow(dat2))
@@ -639,7 +669,10 @@ multitype_app_server <- function(input, output, session) {
 #' previews, abundance and effective-shift tables, and a grid of empirical,
 #' Monte Carlo, and theoretical L(r) - r curves that update as parameters are
 #' changed. Preset scenarios, CSV export, and extraction of parameters from an
-#' uploaded \code{x, y, cell_type} CSV are included.
+#' uploaded \code{x, y, cell_type} CSV are included; uploaded data are also
+#' overlaid as empirical curves in amber using the same translation-corrected
+#' Besag L(r) - r estimand as the simulation (theoretical CSR = 0, not
+#' spatialTIME's exact-CSR-centred K or a permutation-free G statistic).
 #'
 #' @return A \code{shiny.appobj}.
 #' @export

@@ -19,7 +19,13 @@ GenerateMultitypePattern(
   base_pts = NULL,
   cores = 1,
   store_grids = TRUE,
-  use_cpp = TRUE
+  use_cpp = TRUE,
+  label_mode = c("exclusive", "independent"),
+  n_cells = NULL,
+  counts = NULL,
+  min_dist = NULL,
+  extra_shift_mat = NULL,
+  extra_scale = NULL
 )
 }
 \arguments{
@@ -70,6 +76,41 @@ patterns.}
 \item{store_grids}{Logical; store probability grids for plotting.}
 
 \item{use_cpp}{Logical; use compiled hot loops when available.}
+
+\item{label_mode}{Either \code{"exclusive"} (default; mutually exclusive
+labels with a Background class) or \code{"independent"} (each type is its
+own Cox process, combined as a marked superposition without Background
+competition or label saturation). Independent mode generates its own point
+locations, so it requires a fresh object without Patterns/Spatial Files and
+does not accept \code{n_cells}, \code{counts}, or \code{base_pts}.}
+
+\item{n_cells}{Optional exact total number of base cells per simulation. Only
+used when no base points already exist (no Patterns/Spatial Files/base_pts).
+This is an alternative to the Poisson total governed by \code{lambda}; the
+window can be any \code{owin}, including a circular TMA-core window.}
+
+\item{counts}{Optional exact foreground counts: a length-K vector (same
+targets for every simulation) or a Sims x K matrix, one row per simulation.
+Remaining cells become Background. Requires exclusive mode. When no base
+points exist and \code{n_cells} is omitted, the total cells equal the row
+sums (no Background); pass \code{n_cells} to leave a Background remainder.}
+
+\item{min_dist}{Optional non-negative hard-core inhibition distance. Base
+points (after generation, before labels, or candidate points in independent
+mode) are thinned in random order so that no two accepted cells are closer
+than \code{min_dist}. This reduces realized cell count relative to
+\code{lambda}/\code{n_cells}; count the actual cells in the result.}
+
+\item{extra_shift_mat}{Optional K x K symmetric matrix for an additional
+short/spatial-scale interaction component, using the same convention as
+\code{shift_mat} (0 = attraction, 0.5 = independence, 1 = segregation,
+-1 = independent). This is an experimental multi-scale bivariate extension:
+a negative short-range component combined with a positive large-scale
+component allows cross-type L(r) curves that change sign with radius.}
+
+\item{extra_scale}{Positive scalar or K x K matrix giving the spatial scale
+for the components in \code{extra_shift_mat}; required when that matrix is
+supplied.}
 }
 \value{
 The updated \code{SpatSimObj} with multitype columns added to each
@@ -108,6 +149,18 @@ Each simulated pattern gains column \code{cell_type}, one
 \code{Cell k Probability} and \code{Cell k Assignment} pair, and one binary
 column per cell type named by \code{cell_names}. Existing tissue and hole
 columns are preserved.
+
+A single cell type (\code{K = 1}) uses the same engine; there is no
+separate kernel path for univariate simulations. The total point process is
+controlled either by \code{lambda} (intensity) or \code{n_cells} (exact
+total), so a user can supply e.g. a circular window of width 1 and either a
+target count or an intensity. Counts can also be supplied per type
+(\code{counts}); the exact-count allocator uses sequential weighted
+sampling without replacement, so counts are guaranteed but the spatial
+pattern is slightly different from the probability-based exclusive draw.
+\code{\link{DrawMultitypeCounts}} can draw bounded count targets for rare
+types, and \code{\link{GenerateMultitypeCores}} can crop a larger field
+into multiple core samples.
 }
 \examples{
 sim <- CreateSimulationObject(sims = 2, cell_types = 2)

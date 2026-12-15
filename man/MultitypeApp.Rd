@@ -16,7 +16,10 @@ phi inputs, a symmetric pairwise shift matrix, pattern and probability-grid
 previews, abundance and effective-shift tables, and a grid of empirical,
 Monte Carlo, and theoretical L(r) - r curves that update as parameters are
 changed. Preset scenarios, CSV export, and extraction of parameters from an
-uploaded \code{x, y, cell_type} CSV are included.
+uploaded \code{x, y, cell_type} CSV are included; uploaded data are also
+overlaid as empirical curves in amber using the same translation-corrected
+Besag L(r) - r estimand as the simulation (theoretical CSR = 0, not
+spatialTIME's exact-CSR-centred K or a permutation-free G statistic).
 }
 \examples{
 app <- MultitypeApp()

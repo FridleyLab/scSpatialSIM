@@ -49,6 +49,35 @@ multitype_palette <- function(cell_names) {
 #' @param cores Integer number of cores (reserved; currently single-threaded).
 #' @param store_grids Logical; store probability grids for plotting.
 #' @param use_cpp Logical; use compiled hot loops when available.
+#' @param label_mode Either \code{"exclusive"} (default; mutually exclusive
+#'   labels with a Background class) or \code{"independent"} (each type is its
+#'   own Cox process, combined as a marked superposition without Background
+#'   competition or label saturation). Independent mode generates its own point
+#'   locations, so it requires a fresh object without Patterns/Spatial Files and
+#'   does not accept \code{n_cells}, \code{counts}, or \code{base_pts}.
+#' @param n_cells Optional exact total number of base cells per simulation. Only
+#'   used when no base points already exist (no Patterns/Spatial Files/base_pts).
+#'   This is an alternative to the Poisson total governed by \code{lambda}; the
+#'   window can be any \code{owin}, including a circular TMA-core window.
+#' @param counts Optional exact foreground counts: a length-K vector (same
+#'   targets for every simulation) or a Sims x K matrix, one row per simulation.
+#'   Remaining cells become Background. Requires exclusive mode. When no base
+#'   points exist and \code{n_cells} is omitted, the total cells equal the row
+#'   sums (no Background); pass \code{n_cells} to leave a Background remainder.
+#' @param min_dist Optional non-negative hard-core inhibition distance. Base
+#'   points (after generation, before labels, or candidate points in independent
+#'   mode) are thinned in random order so that no two accepted cells are closer
+#'   than \code{min_dist}. This reduces realized cell count relative to
+#'   \code{lambda}/\code{n_cells}; count the actual cells in the result.
+#' @param extra_shift_mat Optional K x K symmetric matrix for an additional
+#'   short/spatial-scale interaction component, using the same convention as
+#'   \code{shift_mat} (0 = attraction, 0.5 = independence, 1 = segregation,
+#'   -1 = independent). This is an experimental multi-scale bivariate extension:
+#'   a negative short-range component combined with a positive large-scale
+#'   component allows cross-type L(r) curves that change sign with radius.
+#' @param extra_scale Positive scalar or K x K matrix giving the spatial scale
+#'   for the components in \code{extra_shift_mat}; required when that matrix is
+#'   supplied.
 #'
 #' @return The updated \code{SpatSimObj} with multitype columns added to each
 #'   element of the \code{Spatial Files} slot and diagnostics in the
@@ -80,6 +109,18 @@ multitype_palette <- function(cell_names) {
 #'   column per cell type named by \code{cell_names}. Existing tissue and hole
 #'   columns are preserved.
 #'
+#'   A single cell type (\code{K = 1}) uses the same engine; there is no
+#'   separate kernel path for univariate simulations. The total point process is
+#'   controlled either by \code{lambda} (intensity) or \code{n_cells} (exact
+#'   total), so a user can supply e.g. a circular window of width 1 and either a
+#'   target count or an intensity. Counts can also be supplied per type
+#'   (\code{counts}); the exact-count allocator uses sequential weighted
+#'   sampling without replacement, so counts are guaranteed but the spatial
+#'   pattern is slightly different from the probability-based exclusive draw.
+#'   \code{\link{DrawMultitypeCounts}} can draw bounded count targets for rare
+#'   types, and \code{\link{GenerateMultitypeCores}} can crop a larger field
+#'   into multiple core samples.
+#'
 #' @export
 #'
 #' @examples
@@ -96,14 +137,47 @@ GenerateMultitypePattern <- function(sim_object, lambda = NULL, abundances = NUL
                                      n_grid = NULL, hotspot_quantile = NULL,
                                      seed = NULL, overwrite = FALSE,
                                      base_pts = NULL, cores = 1,
-                                     store_grids = TRUE, use_cpp = TRUE) {
+                                     store_grids = TRUE, use_cpp = TRUE,
+                                     label_mode = c("exclusive", "independent"),
+                                     n_cells = NULL, counts = NULL,
+                                     min_dist = NULL,
+                                     extra_shift_mat = NULL, extra_scale = NULL) {
   if (!methods::is(sim_object, "SpatSimObj")) {
     stop("`sim_object` must be of class 'SpatSimObj'.")
   }
+  label_mode <- match.arg(label_mode)
   p <- sim_object@Multitype@Parameters
-  if (is.null(abundances)) abundances <- p$abundances
-  if (is.null(abundances)) stop("`abundances` is required.")
-  K <- length(abundances)
+  counts_mat <- NULL
+  if (!is.null(counts)) {
+    if (label_mode == "independent") {
+      stop("`counts` is not supported with `label_mode = 'independent'`.")
+    }
+    if (!is.null(abundances)) {
+      stop("Provide either `abundances` or `counts`, not both.")
+    }
+    if (is.matrix(counts)) {
+      counts_mat <- counts
+    } else if (is.numeric(counts) && is.null(dim(counts))) {
+      counts_mat <- matrix(counts, nrow = sim_object@Sims, ncol = length(counts), byrow = TRUE)
+    } else {
+      stop("`counts` must be a numeric length-K vector or a Sims x K matrix.")
+    }
+    if (nrow(counts_mat) != sim_object@Sims || ncol(counts_mat) < 1) {
+      stop("`counts` must have one row per simulation and at least one column.")
+    }
+    if (any(!is.finite(counts_mat)) || any(counts_mat < 0) || any(counts_mat != round(counts_mat))) {
+      stop("`counts` must contain non-negative integers.")
+    }
+    counts_mat <- matrix(as.integer(round(counts_mat)), nrow = nrow(counts_mat), ncol = ncol(counts_mat))
+    K <- ncol(counts_mat)
+    if (is.null(n_cells) && !is.null(attr(counts, "total_cells"))) {
+      n_cells <- attr(counts, "total_cells")
+    }
+  } else {
+    if (is.null(abundances)) abundances <- p$abundances
+    if (is.null(abundances)) stop("`abundances` is required unless `counts` is supplied.")
+    K <- length(abundances)
+  }
   if (is.null(lambda)) lambda <- if (is.finite(p$lambda)) p$lambda else 25
   if (is.null(univar_strength)) {
     univar_strength <- if (length(p$univar_strength) == K) p$univar_strength else rep(0, K)
@@ -128,8 +202,28 @@ GenerateMultitypePattern <- function(sim_object, lambda = NULL, abundances = NUL
 
   if (!is.null(seed)) set.seed(seed)
 
-  # Resolve base point coordinates for each simulation.
-  if (!is.null(base_pts)) {
+  # Resolve base point coordinates / generation strategy.
+  n_cells_vec <- NULL
+  if (!is.null(n_cells)) {
+    if (label_mode == "independent") {
+      stop("`n_cells` is not supported with `label_mode = 'independent'`.")
+    }
+    if (!is.numeric(n_cells) || any(!is.finite(n_cells)) || any(n_cells < 1) ||
+        !(length(n_cells) %in% c(1, sim_object@Sims))) {
+      stop("`n_cells` must be a positive number or a vector with one value per simulation.")
+    }
+    n_cells_vec <- as.integer(round(rep(n_cells, length.out = sim_object@Sims)))
+  }
+  existing_base <- !is.null(base_pts) || length(sim_object@`Spatial Files`) > 0 ||
+    length(sim_object@Patterns) > 0
+  use_engine_points <- FALSE
+  if (label_mode == "independent") {
+    if (existing_base) {
+      stop("`label_mode = 'independent'` generates its own point locations; use a fresh SpatSimObj without Patterns/Spatial Files.")
+    }
+    use_engine_points <- TRUE
+    coords_list <- NULL
+  } else if (!is.null(base_pts)) {
     coords_list <- if (is.data.frame(base_pts)) {
       rep(list(data.frame(x = base_pts$x, y = base_pts$y)), sim_object@Sims)
     } else if (is.list(base_pts)) {
@@ -158,6 +252,9 @@ GenerateMultitypePattern <- function(sim_object, lambda = NULL, abundances = NUL
     coords_list <- lapply(sim_object@Patterns, function(d) {
       data.frame(x = d$x, y = d$y)
     })
+  } else if (!is.null(n_cells_vec) || !is.null(counts_mat)) {
+    use_engine_points <- TRUE
+    coords_list <- NULL
   } else {
     sim_object@Patterns <- lapply(seq_len(sim_object@Sims), function(i) {
       pp <- spatstat.random::rpoispp(lambda, win = sim_object@Window)
@@ -168,7 +265,28 @@ GenerateMultitypePattern <- function(sim_object, lambda = NULL, abundances = NUL
     })
   }
 
-  if (length(sim_object@`Spatial Files`) == 0) {
+  if (!use_engine_points && !is.null(n_cells_vec)) {
+    rows <- vapply(coords_list, nrow, integer(1))
+    if (any(rows != n_cells_vec)) {
+      stop("`n_cells` does not match the existing base point count; use GenerateMultitypePattern with the same point pattern or omit `n_cells`.")
+    }
+  }
+  if (!use_engine_points && !is.null(counts_mat)) {
+    rows <- vapply(coords_list, nrow, integer(1))
+    if (any(rowSums(counts_mat) > rows)) {
+      stop("`counts` rows must not exceed the number of base points in the corresponding simulation.")
+    }
+  }
+  if (use_engine_points) {
+    if (!is.null(counts_mat) && is.null(n_cells_vec)) {
+      n_cells_vec <- as.integer(rowSums(counts_mat))
+    }
+    if (!is.null(counts_mat) && !is.null(n_cells_vec) && any(rowSums(counts_mat) > n_cells_vec)) {
+      stop("Each row of `counts` must sum to no more than `n_cells`.")
+    }
+  }
+
+  if (!use_engine_points && length(sim_object@`Spatial Files`) == 0) {
     sim_object@`Spatial Files` <- lapply(coords_list, function(d) {
       data.frame(x = d$x, y = d$y)
     })
@@ -199,20 +317,44 @@ GenerateMultitypePattern <- function(sim_object, lambda = NULL, abundances = NUL
   y_grid <- NULL
 
   for (i in seq_len(sim_object@Sims)) {
-    base <- data.frame(x = coords_list[[i]]$x, y = coords_list[[i]]$y)
-    sim <- simulate_multitype_cells(
-      win = sim_object@Window, lambda = lambda, abundances = abundances,
+    base <- if (!use_engine_points) {
+      data.frame(x = coords_list[[i]]$x, y = coords_list[[i]]$y)
+    } else {
+      NULL
+    }
+    if (!is.null(counts_mat)) {
+      denom <- if (!is.null(n_cells_vec)) n_cells_vec[i] else nrow(base)
+      if (is.null(denom) || denom <= 0) stop("Could not determine the total cell count for exact `counts`.")
+      abund_i <- as.numeric(counts_mat[i, ]) / denom
+    } else {
+      abund_i <- abundances
+    }
+    sim_args <- list(
+      win = sim_object@Window, lambda = lambda, abundances = abund_i,
       univar_strength = univar_strength, cluster_scale = cluster_scale,
-      shift_mat = shift_mat, cell_names = cell_names, base_pts = base,
+      shift_mat = shift_mat, cell_names = cell_names,
       n_grid = n_grid, hotspot_quantile = hotspot_quantile,
       seed = if (!is.null(seed)) seed + i - 1 else NULL,
-      cores = cores, store_grids = store_grids, use_cpp = use_cpp
+      cores = cores, store_grids = store_grids, use_cpp = use_cpp,
+      label_mode = label_mode, min_dist = min_dist,
+      extra_shift_mat = extra_shift_mat, extra_scale = extra_scale
     )
+    if (!is.null(base)) sim_args$base_pts <- base
+    if (is.null(base) && !is.null(n_cells_vec)) sim_args$n_cells <- n_cells_vec[i]
+    if (!is.null(counts_mat)) sim_args$label_counts <- counts_mat[i, ]
+    sim <- do.call(simulate_multitype_cells, sim_args)
     if (i == 1) {
       x_grid <- sim$x_grid
       y_grid <- sim$y_grid
     }
-    df <- sim_object@`Spatial Files`[[i]]
+    if (use_engine_points) {
+      sim_object@Patterns[[i]] <- data.frame(x = sim$df$x, y = sim$df$y)
+    }
+    if (length(sim_object@`Spatial Files`) < i) {
+      df <- data.frame(x = sim$df$x, y = sim$df$y)
+    } else {
+      df <- sim_object@`Spatial Files`[[i]]
+    }
     collision <- intersect(cell_names, names(df))
     if (length(collision) > 0) {
       stop("Cell type names conflict with existing `Spatial Files` columns: ",
@@ -240,12 +382,19 @@ GenerateMultitypePattern <- function(sim_object, lambda = NULL, abundances = NUL
     out[names(x)] <- as.numeric(x)
     out
   }))
-  sim_object@Multitype <- methods::new("Multitype",
+    sim_object@Multitype <- methods::new("Multitype",
     Parameters = list(
-      lambda = lambda, abundances = abundances,
+      lambda = lambda,
+      abundances = if (!is.null(abundances)) abundances else {
+        denom <- if (!is.null(n_cells_vec)) n_cells_vec else pmax(rowSums(counts_mat), 1)
+        as.numeric(colMeans(sweep(counts_mat, 1, denom, "/")))
+      },
       univar_strength = univar_strength, cluster_scale = cluster_scale,
       shift_mat = shift_mat, cell_names = cell_names,
       n_grid = n_grid, hotspot_quantile = hotspot_quantile,
+      label_mode = label_mode, n_cells = n_cells_vec, counts = counts_mat,
+      min_dist = min_dist, extra_shift_mat = extra_shift_mat,
+      extra_scale = extra_scale,
       x_grid = x_grid, y_grid = y_grid
     ),
     `Probability Grids` = grids,
