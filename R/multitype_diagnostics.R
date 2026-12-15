@@ -4,12 +4,84 @@
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
+# Exact permutation-null reference helpers
+# ------------------------------------------------------------------------------
+# Under random permutation of the labels (locations fixed), the expected
+# univariate and bivariate K statistics equal the univariate K computed from
+# all points. See Wrobel & Song (arXiv:2412.08498) for the K result and
+# Soupir et al. (doi:10.1101/2025.06.11.659088) for the closed-form G result.
+compute_K_all_reference <- function(pp, r_seq, correction = "trans") {
+  k_all <- rep(NA_real_, length(r_seq))
+  if (spatstat.geom::npoints(pp) < 3) return(k_all)
+  K_obj <- tryCatch(
+    spatstat.explore::Kest(pp, r = r_seq, correction = correction),
+    error = function(e) NULL
+  )
+  if (!is.null(K_obj) && correction %in% names(K_obj)) {
+    k_all <- K_obj[[correction]]
+  }
+  k_all
+}
+
+compute_G_neighbor_counts <- function(pp, r_seq, use_cpp = TRUE) {
+  n_pts <- spatstat.geom::npoints(pp)
+  if (use_cpp && exists("g_neighbor_counts_cpp", mode = "function")) {
+    return(g_neighbor_counts_cpp(pp$x, pp$y, r_seq))
+  }
+  counts <- matrix(0L, nrow = n_pts, ncol = length(r_seq))
+  if (n_pts < 2) return(counts)
+  cp <- tryCatch(
+    spatstat.geom::closepairs(pp, rmax = max(r_seq), what = "ijd"),
+    error = function(e) NULL
+  )
+  if (is.null(cp) || length(cp$d) == 0L) return(counts)
+  for (k in seq_along(r_seq)) {
+    sel <- cp$d <= r_seq[k]
+    if (any(sel)) {
+      counts[, k] <- tabulate(c(cp$i[sel], cp$j[sel]), nbins = n_pts)
+    }
+  }
+  counts
+}
+
+compute_exact_G_reference <- function(pp, r_seq, n_subset, use_cpp = TRUE,
+                                      cross = FALSE) {
+  n_pts <- spatstat.geom::npoints(pp)
+  n_subset <- as.integer(n_subset)
+  out <- matrix(NA_real_, nrow = length(n_subset), ncol = length(r_seq))
+  if (n_pts < 2) return(out)
+  if (any(!is.finite(n_subset)) || any(n_subset < 1L) || any(n_subset > n_pts)) {
+    stop("`n_subset` values must be positive integers no larger than the number of points.")
+  }
+  counts <- compute_G_neighbor_counts(pp, r_seq, use_cpp = use_cpp)
+  if (isTRUE(cross)) {
+    if (any(n_subset > n_pts - 1L)) {
+      stop("For cross-G, each other-type size must be <= number of points minus one.")
+    }
+    k_select <- n_subset
+  } else {
+    k_select <- n_subset - 1L
+  }
+  denom <- lchoose(n_pts - 1, k_select)
+  for (k in seq_along(n_subset)) {
+    k_n <- k_select[k]
+    remaining <- n_pts - 1 - counts
+    log_ratio <- lchoose(remaining, k_n) - denom[k]
+    p_none <- exp(log_ratio)
+    p_none[remaining < k_n] <- 0
+    out[k, ] <- colMeans(1 - p_none)
+  }
+  out
+}
+
+# ------------------------------------------------------------------------------
 # Empirical Ripley K (univariate and bivariate)
 # ------------------------------------------------------------------------------
 compute_all_K <- function(pp, cell_names, r_max = 2.0, n_r = 50, correction = "trans") {
   win <- spatstat.geom::Window(pp)
   safe_rmax <- min(r_max, min(diff(win$xrange), diff(win$yrange)) * 0.25)
   r_seq <- seq(0, safe_rmax, length.out = n_r)
+  K_all <- compute_K_all_reference(pp, r_seq, correction = correction)
   K <- length(cell_names)
   results <- list()
   for (i in seq_len(K)) {
@@ -30,7 +102,8 @@ compute_all_K <- function(pp, cell_names, r_max = 2.0, n_r = 50, correction = "t
         if (!is.null(K_obj)) val <- K_obj[[correction]]
       }
       results[[length(results) + 1]] <- data.frame(
-        r = r_seq, K = val, type_i = ti, type_j = tj,
+        r = r_seq, K = val, K_reference_exact = K_all,
+        type_i = ti, type_j = tj,
         pair = pair_label, kind = kind, stringsAsFactors = FALSE
       )
     }
@@ -41,13 +114,33 @@ compute_all_K <- function(pp, cell_names, r_max = 2.0, n_r = 50, correction = "t
 # ------------------------------------------------------------------------------
 # Empirical nearest-neighbour G (univariate and bivariate)
 # ------------------------------------------------------------------------------
-compute_all_G <- function(pp, cell_names, r_max = 2.0, n_r = 50, correction = "none") {
+compute_all_G <- function(pp, cell_names, r_max = 2.0, n_r = 50,
+                          correction = "none", exact_reference = FALSE) {
   win <- spatstat.geom::Window(pp)
   safe_rmax <- min(r_max, min(diff(win$xrange), diff(win$yrange)) * 0.25)
   r_seq <- seq(0, safe_rmax, length.out = n_r)
   K <- length(cell_names)
   results <- list()
   g_col <- if (correction == "none") "raw" else correction
+  n_by_type <- vapply(cell_names, function(ct) {
+    sum(spatstat.geom::marks(pp) == ct)
+  }, integer(1))
+  exact_G_uni <- NULL
+  exact_G_cross <- NULL
+  if (isTRUE(exact_reference)) {
+    if (correction != "none") {
+      stop("Exact permutation-free G is only defined for `correction = 'none'`.")
+    }
+    n_pts <- spatstat.geom::npoints(pp)
+    if (n_pts >= 2L) {
+      safe_n <- pmax(n_by_type, 1L)
+      safe_cross_n <- pmin(safe_n, n_pts - 1L)
+      exact_G_uni <- compute_exact_G_reference(pp, r_seq, safe_n, cross = FALSE)
+      exact_G_cross <- compute_exact_G_reference(pp, r_seq, safe_cross_n, cross = TRUE)
+      rownames(exact_G_uni) <- cell_names
+      rownames(exact_G_cross) <- cell_names
+    }
+  }
   for (i in seq_len(K)) {
     for (j in i:K) {
       ti <- cell_names[i]
@@ -58,6 +151,7 @@ compute_all_G <- function(pp, cell_names, r_max = 2.0, n_r = 50, correction = "n
       nj <- sum(spatstat.geom::marks(pp) == tj)
       val <- rep(NA_real_, length(r_seq))
       theo <- rep(NA_real_, length(r_seq))
+      exact_ref <- rep(NA_real_, length(r_seq))
       if (i == j && ni >= 5) {
         sub_pp <- pp[spatstat.geom::marks(pp) == ti]
         G_obj <- tryCatch(spatstat.explore::Gest(sub_pp, r = r_seq, correction = correction), error = function(e) NULL)
@@ -65,15 +159,22 @@ compute_all_G <- function(pp, cell_names, r_max = 2.0, n_r = 50, correction = "n
           val <- G_obj[[g_col]]
           theo <- G_obj$theo
         }
+        if (!is.null(exact_G_uni) && n_by_type[i] >= 5L) {
+          exact_ref <- exact_G_uni[ti, ]
+        }
       } else if (i != j && ni >= 3 && nj >= 3) {
         G_obj <- tryCatch(spatstat.explore::Gcross(pp, i = ti, j = tj, r = r_seq, correction = correction), error = function(e) NULL)
         if (!is.null(G_obj)) {
           val <- G_obj[[g_col]]
           theo <- G_obj$theo
         }
+        if (!is.null(exact_G_cross) && nj >= 3L) {
+          exact_ref <- exact_G_cross[tj, ]
+        }
       }
       results[[length(results) + 1]] <- data.frame(
-        r = r_seq, G = val, G_theo = theo, type_i = ti, type_j = tj,
+        r = r_seq, G = val, G_theo = theo, G_reference_exact = exact_ref,
+        type_i = ti, type_j = tj,
         pair = pair_label, kind = kind, stringsAsFactors = FALSE
       )
     }
@@ -153,25 +254,61 @@ theoretical_pcf <- function(r, sigma_i, sigma_j, phi_i, phi_j, rho_ij) {
 #' @param win Optional \code{owin} window when \code{data} is a data.frame.
 #' @param params Optional parameter list with \code{cell_names},
 #'   \code{univar_strength}, \code{cluster_scale}, and \code{R}.
-#' @param ... Additional arguments passed to \code{CalculateSpatialStats}.
+#' @param reference Null reference for the degree-of-clustering contrast:
+#'   \code{"theoretical"} (default) uses homogeneous-CSR values
+#'   (\eqn{\pi r^2} for K, \eqn{r} for L, and the theoretical/empirical G CSR
+#'   curve), while \code{"exact"} uses the permutation-null expectation with
+#'   locations fixed and labels randomized. The exact K and L references are the
+#'   all-cell K and its Besag L transform. The exact univariate G reference is
+#'   the closed-form expectation over all label permutations, and the exact
+#'   bivariate G reference is the corresponding disjoint-label cross-G
+#'   expectation (Wrobel & Song, 2024; Soupir et al., 2025). Exact G requires raw
+#'   radii (\code{correction_G = "none"}). See Details.
+#' @param ... Additional arguments passed to \code{CalculateSpatialStats} by
+#'   the \code{CalculateK()}, \code{CalculateG()}, and \code{CalculateL()}
+#'   wrappers.
 #'
 #' @return A data.frame with columns \code{stat}, \code{r}, \code{value},
 #'   \code{theoretical}, \code{csr}, \code{clustering}, \code{diff},
-#'   \code{type_i}, \code{type_j}, \code{pair}, \code{kind}, and \code{sim}.
+#'   \code{type_i}, \code{type_j}, \code{pair}, \code{kind}, \code{sim},
+#'   \code{reference}, \code{reference_used}, \code{csr_theoretical}, and
+#'   \code{csr_exact}. \code{csr} is the selected reference, \code{clustering}
+#'   is \code{value - csr}, and \code{reference_used} records whether an exact
+#'   reference was actually available for that row.
+#'
+#' @details The \code{reference} choice only changes the null contrast
+#'   (\code{csr}, \code{clustering}), not the observed statistic or the fitted
+#'   M-LGCP \code{theoretical} curve. Exact K/L references reuse the same edge
+#'   correction as the pair-specific statistic. Exact G currently requires
+#'   \code{correction_G = "none"} because the closed-form permutation mean is
+#'   defined for the raw nearest-neighbour estimator; it covers both univariate
+#'   G and disjoint-label bivariate Gcross. Exact references are not
+#'   implemented for \code{pcf}; requesting one issues a warning and uses the
+#'   theoretical reference instead.
+#'
+#' @references
+#' Wrobel J, Song H. A robust, scalable K-statistic for quantifying immune cell
+#' clustering in spatial proteomics data. arXiv:2412.08498.
+#'
+#' Soupir AC, Manley BJ, Peres LC, Fridley BL, Wrobel J. Exact expectation of
+#' complete spatial randomness for nearest neighbor G(r): a scalable alternative
+#' to permutations. bioRxiv 2025.06.11.659088. doi:10.1101/2025.06.11.659088.
 #'
 #' @export
 CalculateSpatialStats <- function(data, stats = c("K", "G"), cell_names = NULL,
                                   r_max = NULL, n_r = 50,
                                   correction_K = "trans", correction_G = "none",
                                   correction_L = "trans", correction_pcf = "trans",
-                                  win = NULL, params = NULL) {
+                                  win = NULL, params = NULL,
+                                  reference = c("theoretical", "exact")) {
+  reference <- match.arg(reference)
   if (is.list(data) && !inherits(data, "ppp") && !is.data.frame(data)) {
     out <- lapply(seq_along(data), function(i) {
       res <- CalculateSpatialStats(data[[i]], stats = stats, cell_names = cell_names,
                                    r_max = r_max, n_r = n_r,
                                    correction_K = correction_K, correction_G = correction_G,
                                    correction_L = correction_L, correction_pcf = correction_pcf,
-                                   win = win, params = params)
+                                   win = win, params = params, reference = reference)
       res$sim <- i
       res
     })
@@ -211,19 +348,35 @@ CalculateSpatialStats <- function(data, stats = c("K", "G"), cell_names = NULL,
       }
     }
     Kdf$diff <- Kdf$value - Kdf$theoretical
-    Kdf$csr <- pi * Kdf$r^2
+    Kdf$csr_theoretical <- pi * Kdf$r^2
+    Kdf$csr_exact <- Kdf$K_reference_exact
+    Kdf$reference <- reference
+    Kdf$reference_used <- if (reference == "exact") "exact" else "theoretical"
+    Kdf$csr <- if (reference == "exact") Kdf$csr_exact else Kdf$csr_theoretical
     Kdf$clustering <- Kdf$value - Kdf$csr
-    out[[length(out) + 1]] <- Kdf[, c("stat", "r", "value", "theoretical", "csr", "clustering", "diff", "type_i", "type_j", "pair", "kind")]
+    out[[length(out) + 1]] <- Kdf[, c("stat", "r", "value", "theoretical", "csr", "clustering", "diff", "type_i", "type_j", "pair", "kind", "reference", "reference_used", "csr_theoretical", "csr_exact")]
   }
   if ("G" %in% stats) {
-    Gdf <- compute_all_G(pp, cell_names, r_max = r_max, n_r = n_r, correction = correction_G)
+    Gdf <- compute_all_G(pp, cell_names, r_max = r_max, n_r = n_r,
+                         correction = correction_G,
+                         exact_reference = reference == "exact")
     Gdf$stat <- "G"
     Gdf$value <- Gdf$G
     Gdf$theoretical <- Gdf$G_theo
     Gdf$diff <- Gdf$value - Gdf$theoretical
-    Gdf$csr <- Gdf$theoretical
+    Gdf$csr_theoretical <- Gdf$G_theo
+    Gdf$csr_exact <- Gdf$G_reference_exact
+    Gdf$reference <- reference
+    if (reference == "exact") {
+      use_exact <- is.finite(Gdf$csr_exact)
+      Gdf$reference_used <- ifelse(use_exact, "exact", "theoretical")
+      Gdf$csr <- ifelse(use_exact, Gdf$csr_exact, Gdf$csr_theoretical)
+    } else {
+      Gdf$reference_used <- "theoretical"
+      Gdf$csr <- Gdf$csr_theoretical
+    }
     Gdf$clustering <- Gdf$value - Gdf$csr
-    out[[length(out) + 1]] <- Gdf[, c("stat", "r", "value", "theoretical", "csr", "clustering", "diff", "type_i", "type_j", "pair", "kind")]
+    out[[length(out) + 1]] <- Gdf[, c("stat", "r", "value", "theoretical", "csr", "clustering", "diff", "type_i", "type_j", "pair", "kind", "reference", "reference_used", "csr_theoretical", "csr_exact")]
   }
   if ("L" %in% stats) {
     Ldf <- compute_all_L(pp, cell_names, r_max = r_max, n_r = n_r, correction = correction_L)
@@ -245,11 +398,18 @@ CalculateSpatialStats <- function(data, stats = c("K", "G"), cell_names = NULL,
       }
     }
     Ldf$diff <- Ldf$value - Ldf$theoretical
-    Ldf$csr <- Ldf$r
+    Ldf$csr_theoretical <- Ldf$r
+    Ldf$csr_exact <- Ldf$L_reference_exact
+    Ldf$reference <- reference
+    Ldf$reference_used <- if (reference == "exact") "exact" else "theoretical"
+    Ldf$csr <- if (reference == "exact") Ldf$csr_exact else Ldf$csr_theoretical
     Ldf$clustering <- Ldf$value - Ldf$csr
-    out[[length(out) + 1]] <- Ldf[, c("stat", "r", "value", "theoretical", "csr", "clustering", "diff", "type_i", "type_j", "pair", "kind")]
+    out[[length(out) + 1]] <- Ldf[, c("stat", "r", "value", "theoretical", "csr", "clustering", "diff", "type_i", "type_j", "pair", "kind", "reference", "reference_used", "csr_theoretical", "csr_exact")]
   }
   if ("pcf" %in% stats) {
+    if (reference == "exact") {
+      warning("Exact reference is not implemented for the pair correlation function; using the theoretical CSR value of 1.", call. = FALSE)
+    }
     pdf <- compute_all_pcf(pp, cell_names, r_max = r_max, n_r = n_r, correction = correction_pcf)
     pdf$stat <- "pcf"
     pdf$value <- pdf$pcf
@@ -269,11 +429,17 @@ CalculateSpatialStats <- function(data, stats = c("K", "G"), cell_names = NULL,
       }
     }
     pdf$diff <- pdf$value - pdf$theoretical
-    pdf$csr <- 1
+    pdf$csr_theoretical <- 1
+    pdf$csr_exact <- NA_real_
+    pdf$reference <- reference
+    pdf$reference_used <- "theoretical"
+    pdf$csr <- pdf$csr_theoretical
     pdf$clustering <- pdf$value - pdf$csr
-    out[[length(out) + 1]] <- pdf[, c("stat", "r", "value", "theoretical", "csr", "clustering", "diff", "type_i", "type_j", "pair", "kind")]
+    out[[length(out) + 1]] <- pdf[, c("stat", "r", "value", "theoretical", "csr", "clustering", "diff", "type_i", "type_j", "pair", "kind", "reference", "reference_used", "csr_theoretical", "csr_exact")]
   }
-  do.call(rbind, out)
+  res <- do.call(rbind, out)
+  res$sim <- NA_integer_
+  res
 }
 
 #' @rdname CalculateSpatialStats

@@ -21,3 +21,7 @@ thin_hardcore_cpp <- function(x, y, min_dist) {
     .Call(`_scSpatialSIM_thin_hardcore_cpp`, x, y, min_dist)
 }
 
+g_neighbor_counts_cpp <- function(x, y, r_vals) {
+    .Call(`_scSpatialSIM_g_neighbor_counts_cpp`, x, y, r_vals)
+}
+

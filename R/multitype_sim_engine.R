@@ -899,6 +899,8 @@ compute_all_L <- function(pp, cell_names, r_max = 2.0, n_r = 50, correction = "t
   win <- spatstat.geom::Window(pp)
   safe_rmax <- min(r_max, min(diff(win$xrange), diff(win$yrange)) * 0.25)
   r_seq <- seq(0, safe_rmax, length.out = n_r)
+  K_all <- compute_K_all_reference(pp, r_seq, correction = correction)
+  L_reference_exact <- sqrt(pmax(K_all, 0) / pi)
   K <- length(cell_names)
   results <- list()
 
@@ -931,6 +933,7 @@ compute_all_L <- function(pp, cell_names, r_max = 2.0, n_r = 50, correction = "t
       results[[length(results) + 1]] <- data.frame(
         r = r_seq,
         L_minus_r = val,
+        L_reference_exact = L_reference_exact,
         type_i = ti,
         type_j = tj,
         pair = pair_label,

@@ -218,3 +218,41 @@ LogicalVector thin_hardcore_cpp(const NumericVector& x,
   }
   return keep;
 }
+
+// Count, for every point and every radius, how many other points lie within
+// that radius. Used for the closed-form permutation-null expectation of the
+// nearest-neighbour G function. Pair contributions are accumulated as a
+// difference over radii and then cumulatively summed.
+// [[Rcpp::export]]
+IntegerMatrix g_neighbor_counts_cpp(const NumericVector& x,
+                                    const NumericVector& y,
+                                    const NumericVector& r_vals) {
+  const int n = x.size();
+  const int nr = r_vals.size();
+  IntegerMatrix diff(n, nr);
+  if (n < 2 || nr == 0) return diff;
+  const double rmax = r_vals[nr - 1];
+  const double rmax2 = rmax * rmax;
+  for (int i = 0; i < n - 1; ++i) {
+    for (int j = i + 1; j < n; ++j) {
+      const double dx = x[i] - x[j];
+      const double dy = y[i] - y[j];
+      const double d2 = dx * dx + dy * dy;
+      if (d2 > rmax2) continue;
+      const double d = std::sqrt(d2);
+      // First radius >= d; all later radii include this pair.
+      const int k = static_cast<int>(
+          std::lower_bound(r_vals.begin(), r_vals.end(), d) - r_vals.begin());
+      if (k < nr) {
+        ++diff(i, k);
+        ++diff(j, k);
+      }
+    }
+  }
+  for (int i = 0; i < n; ++i) {
+    for (int j = 1; j < nr; ++j) {
+      diff(i, j) += diff(i, j - 1);
+    }
+  }
+  return diff;
+}

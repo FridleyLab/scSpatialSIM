@@ -18,7 +18,8 @@ CalculateSpatialStats(
   correction_L = "trans",
   correction_pcf = "trans",
   win = NULL,
-  params = NULL
+  params = NULL,
+  reference = c("theoretical", "exact")
 )
 
 CalculateK(data, ...)
@@ -55,16 +56,52 @@ side.}
 \item{params}{Optional parameter list with \code{cell_names},
 \code{univar_strength}, \code{cluster_scale}, and \code{R}.}
 
-\item{...}{Additional arguments passed to \code{CalculateSpatialStats}.}
+\item{reference}{Null reference for the degree-of-clustering contrast:
+\code{"theoretical"} (default) uses homogeneous-CSR values
+(\eqn{\pi r^2} for K, \eqn{r} for L, and the theoretical/empirical G CSR
+curve), while \code{"exact"} uses the permutation-null expectation with
+locations fixed and labels randomized. The exact K and L references are the
+all-cell K and its Besag L transform. The exact univariate G reference is
+the closed-form expectation over all label permutations, and the exact
+bivariate G reference is the corresponding disjoint-label cross-G
+expectation (Wrobel & Song, 2024; Soupir et al., 2025). Exact G requires raw
+radii (\code{correction_G = "none"}). See Details.}
+
+\item{...}{Additional arguments passed to \code{CalculateSpatialStats} by
+the \code{CalculateK()}, \code{CalculateG()}, and \code{CalculateL()}
+wrappers.}
 }
 \value{
 A data.frame with columns \code{stat}, \code{r}, \code{value},
 \code{theoretical}, \code{csr}, \code{clustering}, \code{diff},
-\code{type_i}, \code{type_j}, \code{pair}, \code{kind}, and \code{sim}.
+\code{type_i}, \code{type_j}, \code{pair}, \code{kind}, \code{sim},
+\code{reference}, \code{reference_used}, \code{csr_theoretical}, and
+\code{csr_exact}. \code{csr} is the selected reference, \code{clustering}
+is \code{value - csr}, and \code{reference_used} records whether an exact
+reference was actually available for that row.
 }
 \description{
 Computes Ripley's K, nearest-neighbour G, Besag's L, and/or the pair
 correlation function for a marked point pattern, a data frame with
 \code{x}, \code{y}, and \code{cell_type} columns, or a list of such data
 frames. Theoretical M-LGCP curves are added when \code{params} is supplied.
+}
+\details{
+The \code{reference} choice only changes the null contrast
+(\code{csr}, \code{clustering}), not the observed statistic or the fitted
+M-LGCP \code{theoretical} curve. Exact K/L references reuse the same edge
+correction as the pair-specific statistic. Exact G currently requires
+\code{correction_G = "none"} because the closed-form permutation mean is
+defined for the raw nearest-neighbour estimator; it covers both univariate
+G and disjoint-label bivariate Gcross. Exact references are not
+implemented for \code{pcf}; requesting one issues a warning and uses the
+theoretical reference instead.
+}
+\references{
+Wrobel J, Song H. A robust, scalable K-statistic for quantifying immune cell
+clustering in spatial proteomics data. arXiv:2412.08498.
+
+Soupir AC, Manley BJ, Peres LC, Fridley BL, Wrobel J. Exact expectation of
+complete spatial randomness for nearest neighbor G(r): a scalable alternative
+to permutations. bioRxiv 2025.06.11.659088. doi:10.1101/2025.06.11.659088.
 }

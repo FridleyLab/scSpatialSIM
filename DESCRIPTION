@@ -69,5 +69,5 @@ Suggests:
 VignetteBuilder: knitr
 License: MIT + file LICENSE
 Config/testthat/edition: 3
-URL: https://github.com/FridleyLab/scSpatialSIM
+URL: https://fridleylab.github.io/scSpatialSIM/, https://github.com/FridleyLab/scSpatialSIM/
 Config/roxygen2/version: 8.1.0

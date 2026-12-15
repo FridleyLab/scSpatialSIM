@@ -209,4 +209,23 @@ summary_data = SummariseSpatial(spatial_list = spatial_list, markers = c("Tumor"
 head(summary_data)
 ```
 
-The spatial list and summary table can now be used with packages like `{spatialTIME}` to compute spatial statistics on all of the simulated data frames. 
+The spatial list and summary table can now be used with packages like
+`{spatialTIME}` to compute spatial statistics on all of the simulated data frames.
+They can also be passed directly to `CalculateSpatialStats()` for built-in K, G,
+L, and pair-correlation curves. The `reference` argument in that function
+switches between a homogeneous theoretical CSR baseline and an exact
+label-permutation reference; see
+`vignette("a05_Exact_References_and_Explorer")` for the definitions and examples.
+
+## Interactive exploration
+
+`CellTypeApp()` returns a Shiny explorer for the same engine. It supports one to
+five cell types, square or circular windows, Poisson or fixed-total cell counts,
+exact foreground counts, exclusive or independent-Cox labelling, hard-core
+thinning, automatically scaled grids, L/K/G statistics, theoretical or exact
+references, and uploaded `x, y, cell_type` data with an empirical overlay. Run
+it with `RunCellTypeApp()`. The older `MultitypeApp()` and
+`RunMultitypeApp()` names remain available as compatibility aliases. The app is
+intended for exploration; use the package functions directly for reproducible
+pipelines and for features it does not expose, such as tissue/hole kernels and
+the experimental multi-scale interaction fields.

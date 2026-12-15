@@ -79,6 +79,19 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// g_neighbor_counts_cpp
+IntegerMatrix g_neighbor_counts_cpp(const NumericVector& x, const NumericVector& y, const NumericVector& r_vals);
+RcppExport SEXP _scSpatialSIM_g_neighbor_counts_cpp(SEXP xSEXP, SEXP ySEXP, SEXP r_valsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const NumericVector& >::type x(xSEXP);
+    Rcpp::traits::input_parameter< const NumericVector& >::type y(ySEXP);
+    Rcpp::traits::input_parameter< const NumericVector& >::type r_vals(r_valsSEXP);
+    rcpp_result_gen = Rcpp::wrap(g_neighbor_counts_cpp(x, y, r_vals));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_scSpatialSIM_interp_grid_pts_cpp", (DL_FUNC) &_scSpatialSIM_interp_grid_pts_cpp, 5},
@@ -86,6 +99,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_scSpatialSIM_sample_labels_cpp", (DL_FUNC) &_scSpatialSIM_sample_labels_cpp, 1},
     {"_scSpatialSIM_theoretical_L_minus_r_cpp", (DL_FUNC) &_scSpatialSIM_theoretical_L_minus_r_cpp, 6},
     {"_scSpatialSIM_thin_hardcore_cpp", (DL_FUNC) &_scSpatialSIM_thin_hardcore_cpp, 3},
+    {"_scSpatialSIM_g_neighbor_counts_cpp", (DL_FUNC) &_scSpatialSIM_g_neighbor_counts_cpp, 3},
     {NULL, NULL, 0}
 };
 
