@@ -24,9 +24,15 @@ multitype_palette <- function(cell_names) {
 #'   be positive and the sum must be less than 1; the remainder becomes
 #'   Background.
 #' @param univar_strength Length-K (or scalar) non-negative univariate clustering
-#'   strengths \code{sigma}. Zero means no univariate clustering.
-#' @param cluster_scale Length-K (or scalar) positive clustering scales \code{phi}
-#'   in the units of the simulation window.
+#'   strengths \code{sigma}. This is a dimensionless contrast parameter, not a
+#'   probability: \code{sigma = 0} means no univariate clustering, and larger
+#'   values make cells concentrate more strongly in hot regions (intensity
+#'   multiplier \code{exp(sigma * Z)}).
+#' @param cluster_scale Length-K (or scalar) positive cluster scales \code{phi}
+#'   in the units of the simulation window. This controls the spatial
+#'   correlation length (roughly the width of hot/cold patches); larger values
+#'   give broader, smoother patches. It is isotropic and is the closest analogue
+#'   to the standard deviation of the old Gaussian kernels.
 #' @param shift_mat K x K symmetric matrix with entries in \code{[-1, 1]}.
 #'   Positive values shift types apart (segregation), negative values indicate
 #'   independence, and zero means colocalization. See Details.
@@ -56,6 +62,18 @@ multitype_palette <- function(cell_names) {
 #'   \code{hotspot_quantile} threshold. Labels are assigned exclusively, with an
 #'   explicit Background class, and the calibration step matches the requested
 #'   marginal abundances.
+#'
+#'   In plain language, \code{phi} controls how wide the hot and cold regions
+#'   are, while \code{sigma} controls how strongly cells sort into the hot parts
+#'   of that terrain. With the target abundance held fixed, increasing
+#'   \code{phi} spreads the clustered cells over larger, more diffuse patches;
+#'   increasing \code{sigma} squeezes the same cells into denser cores with
+#'   emptier surroundings. If \code{sigma = 0}, \code{phi} has no visible effect
+#'   on that type's placement. Absolute hotspot probabilities also depend on the
+#'   target abundance; \code{sigma} sets the relative hot-versus-cold contrast,
+#'   not a probability ceiling. The engine has no direct equivalent of the old
+#'   fixed number of kernel centers \code{k}, and \code{phi} is isotropic rather
+#'   than separate x/y standard deviations.
 #'
 #'   Each simulated pattern gains column \code{cell_type}, one
 #'   \code{Cell k Probability} and \code{Cell k Assignment} pair, and one binary

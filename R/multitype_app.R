@@ -235,8 +235,11 @@ multitype_app_ui <- function(presets) {
         ),
         shiny::htmlOutput("bgInfo"),
         shiny::div(class = "sec-title", "Per-Cell-Type Parameters"),
-        shiny::div(class = "ctrl-head", shiny::tags$div("Type"), shiny::tags$div("Abund %"), shiny::tags$div("Univ sigma"), shiny::tags$div("Scale phi")),
+        shiny::div(class = "ctrl-head", shiny::tags$div("Type"), shiny::tags$div("Abund %"), shiny::tags$div("Strength (sigma)"), shiny::tags$div("Scale (phi)")),
         lapply(1:5, type_row),
+        shiny::div(class = "hint",
+          shiny::HTML("<b>sigma</b> controls clustering strength (hot/cold contrast) and is not a probability; <b>phi</b> controls cluster scale/size in window units. Neither sets the number of clusters; if sigma = 0, phi has no visible effect.")
+        ),
         shiny::div(class = "sec-title", "Pairwise Shift Matrix (K x K)"),
         shiny::div(class = "hint", shiny::HTML("<b>-1</b> = Independent &nbsp;|&nbsp; <b>0</b> = Colocalized &nbsp;|&nbsp; <b>0.5</b> = Neutral &nbsp;|&nbsp; <b>1</b> = Segregated")),
         shiny::div(class = "shift-grid",
