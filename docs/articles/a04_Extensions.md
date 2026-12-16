@@ -133,10 +133,15 @@ recomputed for the cores.
 
 ### Independent-Cox (non-exclusive) mode
 
-`label_mode = "independent"` simulates each foreground type as its own
-Cox process and combines them as a marked superposition. It has no
-Background competition and no label-saturation/capping. It requires a
-fresh object (no existing Patterns/Spatial Files) and does not accept
+`label_mode = "independent"` combines correlated Cox fields as a
+non-exclusive marked superposition. It has no Background competition and
+no label-saturation/capping. The name describes the labeling (no
+competition), not statistical independence: types can be associated
+through `shift_mat` or `extra_factors` (or the legacy `extra_shift_mat`)
+whenever both have `univar_strength > 0`. A type with
+`univar_strength = 0` has flat intensity and is homogeneous; the
+hotspot-exclusion rule is not applied in this mode. It requires a fresh
+object (no existing Patterns/Spatial Files) and does not accept
 `n_cells`, `counts`, or `base_pts`. `abundances` may sum to one when
 there is no Background.
 
@@ -157,9 +162,13 @@ prop.table(table(ind@`Spatial Files`[[1]]$cell_type))
 ### Hard-core inhibition (`min_dist`)
 
 `min_dist` applies a sequential hard-core thinning so no two accepted
-cells are closer than that distance. This is an approximation to a
+cells are closer than that distance. In exclusive mode base points are
+thinned before labels; in independent mode labeled cells are thinned
+after the marked superposition is drawn, which avoids starving counts by
+thinning oversampled candidates first. This is an approximation to a
 minimum nuclear exclusion distance; it reduces realized cell count
-relative to `lambda` or `n_cells`.
+relative to `lambda` or `n_cells`, and the Gaussian-Cox analytic L/K
+curves do not include the hard-core exclusion.
 
 ``` r
 
@@ -172,17 +181,63 @@ min(stats::dist(hc@`Spatial Files`[[1]][, c("x", "y")]))
 #> [1] 0.5014827
 ```
 
-### Multi-scale pair interactions (`extra_shift_mat`)
+### User-specified multi-scale covariance (`extra_factors`)
+
+`extra_factors` adds any number of user-chosen covariance components at
+different spatial scales. Each component is a list with a positive
+`scale` and either a length-K `loading` vector or a K x K symmetric
+positive-semidefinite `covariance` matrix. A rank-one loading with
+opposite signs gives short-range segregation; a positive loading gives
+attraction. The covariance matrices are added to the base M-LGCP
+covariance and the fields are standardised deterministically by the
+total variance, so changing the number or scales of components does not
+silently reweight the simulation by a per-realisation rescale. The
+scales are Gaussian correlation lengths in window units, not hard
+interaction radii; keep `n_grid` fine enough for the smallest scale.
+
+``` r
+
+ms_win <- spatstat.geom::owin(c(0, 20), c(0, 20))
+ms <- CreateSimulationObject(sims = 1, cell_types = 2, window = ms_win)
+ms <- GenerateCellTypes(ms, n_cells = 4000, abundances = c(0.2, 0.1),
+  univar_strength = c(1.2, 1.2), cluster_scale = c(1.5, 1.5),
+  shift_mat = matrix(c(0, 0.4, 0.4, 0), 2, 2),
+  extra_factors = list(
+    list(scale = 0.5, loading = c(-1, 1)),
+    list(scale = 2, loading = c(0.5, 0.5))
+  ),
+  cell_names = c("Type_1", "Type_2"), n_grid = 96, seed = 7)
+stats <- CalculateSpatialStats(ms@`Spatial Files`[[1]], stats = "L",
+  cell_names = c("Type_1", "Type_2"), win = ms@Window, r_max = 3, n_r = 8)
+stats[stats$kind == "Bivariate", c("r", "value")]
+#>            r     value
+#> 9  0.0000000 0.0000000
+#> 10 0.4285714 0.3678112
+#> 11 0.8571429 0.7803271
+#> 12 1.2857143 1.2713440
+#> 13 1.7142857 1.7610382
+#> 14 2.1428571 2.2416806
+#> 15 2.5714286 2.7078215
+#> 16 3.0000000 3.1530174
+```
+
+More scales and full matrices are more flexible but harder to identify
+from a single core; this interface is intended for simulation or
+carefully constrained fitting.
+`CalculateSpatialStats(..., params = ...)` uses the same covariance
+components for the theoretical L/K/pcf curves when `params` includes
+`extra_factors` and the base correlation matrix `R`.
+
+### Legacy pair-specific extra scale (`extra_shift_mat`)
 
 `extra_shift_mat` and `extra_scale` add an independent interaction
-component at a second spatial scale. Combined with the base `shift_mat`,
-this can produce cross-type curves that are negative at short range and
-positive at long range, which a single shift cannot do. This feature is
-experimental; its analytical curves use an approximate variance
-standardization, and estimation of the extra component is not yet
-implemented. In the example below, the base shift is weakly attractive
-(0.4) while the extra component is strongly segregating (1) at the
-smaller scale 0.5.
+component at a second spatial scale. This is the original prototype and
+is retained for backward compatibility; prefer `extra_factors`, which
+guarantees a PSD covariance, uses deterministic total-variance
+standardisation, and supports several scales. The legacy analytical
+curves use an approximate variance standardisation. In the example
+below, the base shift is weakly attractive (0.4) while the extra
+component is strongly segregating (1) at the smaller scale 0.5.
 
 ``` r
 

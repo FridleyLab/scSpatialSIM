@@ -112,6 +112,87 @@ test_that("extra short-range component can change bivariate sign", {
   expect_gt(mean_L[which.min(abs(r - 3.0))], 0)
 })
 
+test_that("extra_factors validates and combines multi-scale components", {
+  skip_on_cran()
+  win <- spatstat.geom::owin(c(0, 10), c(0, 10))
+  args <- list(
+    win = win, lambda = 20, abundances = c(0.2, 0.1),
+    univar_strength = c(1.2, 1.2), cluster_scale = c(1.5, 1.5),
+    shift_mat = matrix(c(0, 0.4, 0.4, 0), 2, 2),
+    cell_names = c("Type_1", "Type_2"), n_grid = 64,
+    label_mode = "independent", store_grids = FALSE, seed = 2
+  )
+  expect_error(do.call(simulate_multitype_cells, c(args, list(
+    extra_factors = list(list(scale = 0.5, loading = c(1, 1, 1)))))),
+    "length K")
+  expect_error(do.call(simulate_multitype_cells, c(args, list(
+    extra_factors = list(list(scale = 0.5, covariance = matrix(c(1, 2, 2, 1), 2, 2)))))),
+    "positive semidefinite")
+  factors <- list(
+    list(scale = 0.5, loading = c(-1, 1)),
+    list(scale = 0.5, loading = c(0.5, 0.5)),
+    list(scale = 2, covariance = matrix(c(0.25, 0.1, 0.1, 0.25), 2, 2))
+  )
+  s1 <- do.call(simulate_multitype_cells, c(args, list(extra_factors = factors)))
+  s2 <- do.call(simulate_multitype_cells, c(args, list(extra_factors = factors)))
+  expect_identical(s1$df, s2$df)
+  expect_length(s1$params$extra_factors, 2)
+  expect_equal(s1$params$extra_factors[[1]]$scale, 0.5)
+  expect_equal(s1$params$extra_factors[[1]]$covariance,
+    tcrossprod(c(-1, 1)) + tcrossprod(c(0.5, 0.5)), tolerance = 1e-10)
+  expect_equal(s1$params$extra_factors[[2]]$scale, 2)
+
+  obj <- CreateSimulationObject(sims = 1, cell_types = 2, window = win)
+  obj <- GenerateCellTypes(obj, abundances = c(0.2, 0.1),
+    univar_strength = c(1.2, 1.2), cluster_scale = c(1.5, 1.5),
+    shift_mat = args$shift_mat, cell_names = c("Type_1", "Type_2"),
+    n_grid = 64, seed = 3, label_mode = "independent",
+    extra_factors = factors)
+  expect_equal(obj@CellTypes@Parameters$extra_factors,
+    s1$params$extra_factors)
+  expect_error(GenerateCellTypes(obj, extra_shift_mat = args$shift_mat,
+    extra_scale = 0.5, extra_factors = factors, overwrite = TRUE),
+    "not both")
+})
+
+test_that("extra_factors produce sign-changing bivariate L and theoretical curves", {
+  skip_on_cran()
+  win <- spatstat.geom::owin(c(0, 20), c(0, 20))
+  factors <- list(list(scale = 1, loading = c(-1, 1)))
+  sims <- lapply(1:3, function(rep) {
+    s <- simulate_multitype_cells(win = win, lambda = 20,
+      abundances = c(0.2, 0.1), univar_strength = c(1.4, 1.4),
+      cluster_scale = c(2.5, 2.5),
+      shift_mat = matrix(c(0, 0.3, 0.3, 0), 2, 2),
+      extra_factors = factors, cell_names = c("Type_1", "Type_2"),
+      n_grid = 96, seed = rep, store_grids = FALSE,
+      label_mode = "independent")
+    L <- compute_all_L(s$ppp, c("Type_1", "Type_2"), r_max = 3, n_r = 16)
+    list(s = s, L = L[L$kind == "Bivariate", ])
+  })
+  mean_L <- rowMeans(do.call(cbind, lapply(sims, function(x) x$L$L_minus_r)))
+  r <- sims[[1]]$L$r
+  expect_lt(mean_L[which.min(abs(r - 0.6))], 0)
+  expect_gt(mean_L[which.min(abs(r - 3.0))], 0)
+
+  R <- matrix(c(1, 0.4, 0.4, 1), 2, 2)
+  r_theo <- seq(0, 3, length.out = 40)
+  L_theo <- theoretical_L_minus_r_factors(
+    r_theo, c(1.4, 1.4), c(2.5, 2.5), R, factors, 1, 2)
+  expect_lt(L_theo[which.min(abs(r_theo - 0.4))], 0)
+  expect_gt(L_theo[length(r_theo)], 0)
+
+  params <- list(
+    cell_names = c("Type_1", "Type_2"),
+    univar_strength = c(1.4, 1.4), cluster_scale = c(2.5, 2.5),
+    R = R, extra_factors = sims[[1]]$s$params$extra_factors
+  )
+  stats <- CalculateSpatialStats(sims[[1]]$s$ppp, stats = "L",
+    cell_names = c("Type_1", "Type_2"), win = win, r_max = 3, n_r = 12,
+    params = params)
+  expect_true(all(is.finite(stats$theoretical)))
+})
+
 test_that("GenerateCellTypeCores crops fields and is reproducible", {
   skip_on_cran()
   win <- spatstat.geom::owin(c(0, 20), c(0, 20))

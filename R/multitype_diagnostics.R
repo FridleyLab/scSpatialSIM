@@ -372,7 +372,11 @@ CalculateSpatialStats <- function(data, stats = c("K", "G"), cell_names = NULL,
         idx <- Kdf$pair == pr
         ii <- match(Kdf$type_i[idx][1], params$cell_names)
         jj <- match(Kdf$type_j[idx][1], params$cell_names)
-        if (!is.null(params$extra_shift_mat)) {
+        if (!is.null(params$extra_factors) && length(params$extra_factors) > 0) {
+          Lr <- theoretical_L_minus_r_factors(Kdf$r[idx], params$univar_strength,
+            params$cluster_scale, params$R, params$extra_factors, ii, jj)
+          Kdf$theoretical[idx] <- pi * (Lr + Kdf$r[idx])^2
+        } else if (!is.null(params$extra_shift_mat)) {
           Lr <- theoretical_L_minus_r_extended(Kdf$r[idx], params$univar_strength,
             params$cluster_scale, params$R, params$extra_shift_mat,
             params$extra_scale, ii, jj)
@@ -423,7 +427,11 @@ CalculateSpatialStats <- function(data, stats = c("K", "G"), cell_names = NULL,
         idx <- Ldf$pair == pr
         ii <- match(Ldf$type_i[idx][1], params$cell_names)
         jj <- match(Ldf$type_j[idx][1], params$cell_names)
-        if (!is.null(params$extra_shift_mat)) {
+        if (!is.null(params$extra_factors) && length(params$extra_factors) > 0) {
+          Ldf$theoretical[idx] <- theoretical_L_minus_r_factors(Ldf$r[idx],
+            params$univar_strength, params$cluster_scale, params$R,
+            params$extra_factors, ii, jj) + Ldf$r[idx]
+        } else if (!is.null(params$extra_shift_mat)) {
           Ldf$theoretical[idx] <- theoretical_L_minus_r_extended(Ldf$r[idx],
             params$univar_strength, params$cluster_scale, params$R,
             params$extra_shift_mat, params$extra_scale, ii, jj) + Ldf$r[idx]
@@ -454,7 +462,11 @@ CalculateSpatialStats <- function(data, stats = c("K", "G"), cell_names = NULL,
         idx <- pdf$pair == pr
         ii <- match(pdf$type_i[idx][1], params$cell_names)
         jj <- match(pdf$type_j[idx][1], params$cell_names)
-        if (!is.null(params$extra_shift_mat)) {
+        if (!is.null(params$extra_factors) && length(params$extra_factors) > 0) {
+          pdf$theoretical[idx] <- theoretical_pcf_factors(pdf$r[idx],
+            params$univar_strength, params$cluster_scale, params$R,
+            params$extra_factors, ii, jj)
+        } else if (!is.null(params$extra_shift_mat)) {
           pdf$theoretical[idx] <- theoretical_pcf_extended(pdf$r[idx],
             params$univar_strength, params$cluster_scale, params$R,
             params$extra_shift_mat, params$extra_scale, ii, jj)

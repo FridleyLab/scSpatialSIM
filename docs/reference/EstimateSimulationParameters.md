@@ -65,7 +65,8 @@ EstimateSimulationParameters(
 
 - correction:
 
-  Edge correction passed to spatstat.
+  Edge correction passed to spatstat; aliases such as `"isot"` and
+  `"best"` are supported.
 
 - use_cpp:
 

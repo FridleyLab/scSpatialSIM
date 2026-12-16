@@ -86,6 +86,19 @@ multitype_palette <- function(cell_names) {
 #' @param extra_scale Positive scalar or K x K matrix giving the spatial scale
 #'   for the components in \code{extra_shift_mat}; required when that matrix is
 #'   supplied.
+#' @param extra_factors Optional list of user-specified multi-scale covariance
+#'   components. Each component is a list with a positive \code{scale} (in the
+#'   units of the simulation window) and either a length-K \code{loading} vector
+#'   (rank-one component) or a K x K symmetric positive-semidefinite
+#'   \code{covariance} matrix. Component covariance matrices at the same scale
+#'   are summed. The total latent covariance is the base M-LGCP covariance plus
+#'   \eqn{B_s \exp(-r^2/(2 scale_s^2))}, so opposite-signed loadings can produce
+#'   negative short-range and positive long-range associations. Fields are
+#'   standardised deterministically by the total variance; no per-realisation
+#'   recentring or rescaling is used. Cannot be combined with
+#'   \code{extra_shift_mat} or \code{extra_scale}. The scales are Gaussian
+#'   correlation lengths, not hard interaction radii; small scales require a
+#'   sufficiently large \code{n_grid}.
 #'
 #' @return The updated \code{SpatSimObj} with multitype columns added to each
 #'   element of the \code{Spatial Files} slot and diagnostics in the
@@ -136,6 +149,15 @@ multitype_palette <- function(cell_names) {
 #'   matches the package's analytic Gaussian-Cox L curves. Hard-core thinning is
 #'   applied to the labeled cells, after the marked superposition is drawn.
 #'
+#'   \code{extra_factors} is the package's multi-scale covariance interface. It
+#'   accepts any number of user-specified scales, but each scale adds a K x K
+#'   covariance matrix (or a rank-one loading vector); more scales and full
+#'   matrices are more difficult to identify from a single core, so they are
+#'   intended for simulation or for carefully constrained fitting, not automatic
+#'   estimation. The legacy \code{extra_shift_mat}/\code{extra_scale} prototype
+#'   is retained for compatibility and is mutually exclusive with
+#'   \code{extra_factors}.
+#'
 #' @export
 #'
 #' @examples
@@ -156,7 +178,8 @@ GenerateCellTypes <- function(sim_object, lambda = NULL, abundances = NULL,
                                      label_mode = c("exclusive", "independent"),
                                      n_cells = NULL, counts = NULL,
                                      min_dist = NULL,
-                                     extra_shift_mat = NULL, extra_scale = NULL) {
+                                     extra_shift_mat = NULL, extra_scale = NULL,
+                                     extra_factors = NULL) {
   if (!methods::is(sim_object, "SpatSimObj")) {
     stop("`sim_object` must be of class 'SpatSimObj'.")
   }
@@ -213,6 +236,14 @@ GenerateCellTypes <- function(sim_object, lambda = NULL, abundances = NULL,
   if (is.null(n_grid)) n_grid <- if (is.finite(p$n_grid)) p$n_grid else 128
   if (is.null(hotspot_quantile)) {
     hotspot_quantile <- if (is.finite(p$hotspot_quantile)) p$hotspot_quantile else 0.8
+  }
+
+  extra_factors <- .normalize_extra_factors(extra_factors, K)
+  if (length(extra_factors) > 0 && !is.null(extra_shift_mat)) {
+    stop("Use either `extra_factors` or the legacy `extra_shift_mat`/`extra_scale`, not both.")
+  }
+  if (length(extra_factors) > 0 && !is.null(extra_scale)) {
+    stop("`extra_scale` only applies to the legacy `extra_shift_mat` interface; specify `scale` inside each `extra_factors` component.")
   }
 
   if (!is.null(seed)) set.seed(seed)
@@ -352,7 +383,8 @@ GenerateCellTypes <- function(sim_object, lambda = NULL, abundances = NULL,
       seed = if (!is.null(seed)) seed + i - 1 else NULL,
       cores = cores, store_grids = store_grids, use_cpp = use_cpp,
       label_mode = label_mode, min_dist = min_dist,
-      extra_shift_mat = extra_shift_mat, extra_scale = extra_scale
+      extra_shift_mat = extra_shift_mat, extra_scale = extra_scale,
+      extra_factors = extra_factors
     )
     if (!is.null(base)) sim_args$base_pts <- base
     if (is.null(base) && !is.null(n_cells_vec)) sim_args$n_cells <- n_cells_vec[i]
@@ -410,6 +442,7 @@ GenerateCellTypes <- function(sim_object, lambda = NULL, abundances = NULL,
       label_mode = label_mode, n_cells = n_cells_vec, counts = counts_mat,
       min_dist = min_dist, extra_shift_mat = extra_shift_mat,
       extra_scale = extra_scale,
+      extra_factors = extra_factors,
       x_grid = x_grid, y_grid = y_grid
     ),
     `Probability Grids` = grids,

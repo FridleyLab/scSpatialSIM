@@ -30,7 +30,8 @@ GenerateCellTypes(
   counts = NULL,
   min_dist = NULL,
   extra_shift_mat = NULL,
-  extra_scale = NULL
+  extra_scale = NULL,
+  extra_factors = NULL
 )
 ```
 
@@ -86,7 +87,8 @@ GenerateCellTypes(
 - hotspot_quantile:
 
   Quantile in (0, 1) defining hotspots of clustered types for
-  hotspot-focused segregation.
+  hotspot-focused segregation. Used only in exclusive-label mode;
+  ignored when `label_mode = "independent"`.
 
 - seed:
 
@@ -116,12 +118,15 @@ GenerateCellTypes(
 - label_mode:
 
   Either `"exclusive"` (default; mutually exclusive labels with a
-  Background class) or `"independent"` (each type is its own Cox
-  process, combined as a marked superposition without Background
-  competition or label saturation). Independent mode generates its own
-  point locations, so it requires a fresh object without
-  Patterns/Spatial Files and does not accept `n_cells`, `counts`, or
-  `base_pts`.
+  Background class) or `"independent"` (a non-exclusive marked
+  superposition of the correlated Cox fields without Background
+  competition or label saturation). Independent mode is not
+  statistically independent across types when `shift_mat` or
+  `extra_shift_mat` correlates fields and both types have `sigma > 0`; a
+  type with `sigma = 0` has flat intensity and is homogeneous.
+  Independent mode generates its own point locations, so it requires a
+  fresh object without Patterns/Spatial Files and does not accept
+  `n_cells`, `counts`, or `base_pts`.
 
 - n_cells:
 
@@ -142,11 +147,14 @@ GenerateCellTypes(
 
 - min_dist:
 
-  Optional non-negative hard-core inhibition distance. Base points
-  (after generation, before labels, or candidate points in independent
-  mode) are thinned in random order so that no two accepted cells are
-  closer than `min_dist`. This reduces realized cell count relative to
-  `lambda`/`n_cells`; count the actual cells in the result.
+  Optional non-negative hard-core inhibition distance. Base points are
+  thinned in random order so that no two accepted cells are closer than
+  `min_dist`. In exclusive mode thinning occurs before labels; in
+  independent mode it occurs after labels, so oversampled candidate
+  points do not starve the realized counts. This reduces realized cell
+  count relative to `lambda`/`n_cells`; count the actual cells in the
+  result. The Gaussian-Cox analytic L/K curves do not include hard-core
+  inhibition.
 
 - extra_shift_mat:
 
@@ -162,6 +170,22 @@ GenerateCellTypes(
   Positive scalar or K x K matrix giving the spatial scale for the
   components in `extra_shift_mat`; required when that matrix is
   supplied.
+
+- extra_factors:
+
+  Optional list of user-specified multi-scale covariance components.
+  Each component is a list with a positive `scale` (in the units of the
+  simulation window) and either a length-K `loading` vector (rank-one
+  component) or a K x K symmetric positive-semidefinite `covariance`
+  matrix. Component covariance matrices at the same scale are summed.
+  The total latent covariance is the base M-LGCP covariance plus \\B_s
+  \exp(-r^2/(2 scale_s^2))\\, so opposite-signed loadings can produce
+  negative short-range and positive long-range associations. Fields are
+  standardised deterministically by the total variance; no
+  per-realisation recentring or rescaling is used. Cannot be combined
+  with `extra_shift_mat` or `extra_scale`. The scales are Gaussian
+  correlation lengths, not hard interaction radii; small scales require
+  a sufficiently large `n_grid`.
 
 ## Value
 
@@ -208,6 +232,23 @@ slightly different from the probability-based exclusive draw.
 can draw bounded count targets for rare types, and
 [`GenerateCellTypeCores`](https://fridleylab.github.io/scSpatialSIM/reference/GenerateCellTypeCores.md)
 can crop a larger field into multiple core samples.
+
+In independent mode the intensity multiplier for type `k` is
+`exp(sigma_k * Z_k)`; hotspot-exclusion rules are not applied. Thus a
+type with `sigma = 0` is homogeneous and cross-type association arises
+only when correlated fields act through positive `sigma` values. This
+matches the package's analytic Gaussian-Cox L curves. Hard-core thinning
+is applied to the labeled cells, after the marked superposition is
+drawn.
+
+`extra_factors` is the package's multi-scale covariance interface. It
+accepts any number of user-specified scales, but each scale adds a K x K
+covariance matrix (or a rank-one loading vector); more scales and full
+matrices are more difficult to identify from a single core, so they are
+intended for simulation or for carefully constrained fitting, not
+automatic estimation. The legacy `extra_shift_mat`/`extra_scale`
+prototype is retained for compatibility and is mutually exclusive with
+`extra_factors`.
 
 ## Examples
 

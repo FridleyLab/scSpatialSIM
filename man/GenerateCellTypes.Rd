@@ -25,7 +25,8 @@ GenerateCellTypes(
   counts = NULL,
   min_dist = NULL,
   extra_shift_mat = NULL,
-  extra_scale = NULL
+  extra_scale = NULL,
+  extra_factors = NULL
 )
 }
 \arguments{
@@ -118,6 +119,20 @@ component allows cross-type L(r) curves that change sign with radius.}
 \item{extra_scale}{Positive scalar or K x K matrix giving the spatial scale
 for the components in \code{extra_shift_mat}; required when that matrix is
 supplied.}
+
+\item{extra_factors}{Optional list of user-specified multi-scale covariance
+components. Each component is a list with a positive \code{scale} (in the
+units of the simulation window) and either a length-K \code{loading} vector
+(rank-one component) or a K x K symmetric positive-semidefinite
+\code{covariance} matrix. Component covariance matrices at the same scale
+are summed. The total latent covariance is the base M-LGCP covariance plus
+\eqn{B_s \exp(-r^2/(2 scale_s^2))}, so opposite-signed loadings can produce
+negative short-range and positive long-range associations. Fields are
+standardised deterministically by the total variance; no per-realisation
+recentring or rescaling is used. Cannot be combined with
+\code{extra_shift_mat} or \code{extra_scale}. The scales are Gaussian
+correlation lengths, not hard interaction radii; small scales require a
+sufficiently large \code{n_grid}.}
 }
 \value{
 The updated \code{SpatSimObj} with multitype columns added to each
@@ -176,6 +191,15 @@ type with \code{sigma = 0} is homogeneous and cross-type association arises
 only when correlated fields act through positive \code{sigma} values. This
 matches the package's analytic Gaussian-Cox L curves. Hard-core thinning is
 applied to the labeled cells, after the marked superposition is drawn.
+
+\code{extra_factors} is the package's multi-scale covariance interface. It
+accepts any number of user-specified scales, but each scale adds a K x K
+covariance matrix (or a rank-one loading vector); more scales and full
+matrices are more difficult to identify from a single core, so they are
+intended for simulation or for carefully constrained fitting, not automatic
+estimation. The legacy \code{extra_shift_mat}/\code{extra_scale} prototype
+is retained for compatibility and is mutually exclusive with
+\code{extra_factors}.
 }
 \examples{
 sim <- CreateSimulationObject(sims = 2, cell_types = 2)

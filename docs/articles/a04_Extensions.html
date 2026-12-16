@@ -197,13 +197,18 @@ recomputed for the cores.</p>
 <div class="section level3">
 <h3 id="independent-cox-non-exclusive-mode">Independent-Cox (non-exclusive) mode<a class="anchor" aria-label="anchor" href="#independent-cox-non-exclusive-mode"></a>
 </h3>
-<p><code>label_mode = "independent"</code> simulates each foreground
-type as its own Cox process and combines them as a marked superposition.
-It has no Background competition and no label-saturation/capping. It
-requires a fresh object (no existing Patterns/Spatial Files) and does
-not accept <code>n_cells</code>, <code>counts</code>, or
-<code>base_pts</code>. <code>abundances</code> may sum to one when there
-is no Background.</p>
+<p><code>label_mode = "independent"</code> combines correlated Cox
+fields as a non-exclusive marked superposition. It has no Background
+competition and no label-saturation/capping. The name describes the
+labeling (no competition), not statistical independence: types can be
+associated through <code>shift_mat</code> or <code>extra_factors</code>
+(or the legacy <code>extra_shift_mat</code>) whenever both have
+<code>univar_strength &gt; 0</code>. A type with
+<code>univar_strength = 0</code> has flat intensity and is homogeneous;
+the hotspot-exclusion rule is not applied in this mode. It requires a
+fresh object (no existing Patterns/Spatial Files) and does not accept
+<code>n_cells</code>, <code>counts</code>, or <code>base_pts</code>.
+<code>abundances</code> may sum to one when there is no Background.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ind</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CreateSimulationObject.html">CreateSimulationObject</a></span><span class="op">(</span>sims <span class="op">=</span> <span class="fl">1</span>, cell_types <span class="op">=</span> <span class="fl">2</span>, window <span class="op">=</span> <span class="va">win</span><span class="op">)</span></span>
 <span><span class="va">ind</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/GenerateCellTypes.html">GenerateCellTypes</a></span><span class="op">(</span><span class="va">ind</span>, abundances <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.6</span>, <span class="fl">0.4</span><span class="op">)</span>,</span>
@@ -220,10 +225,14 @@ is no Background.</p>
 <h3 id="hard-core-inhibition-min_dist">Hard-core inhibition (<code>min_dist</code>)<a class="anchor" aria-label="anchor" href="#hard-core-inhibition-min_dist"></a>
 </h3>
 <p><code>min_dist</code> applies a sequential hard-core thinning so no
-two accepted cells are closer than that distance. This is an
+two accepted cells are closer than that distance. In exclusive mode base
+points are thinned before labels; in independent mode labeled cells are
+thinned after the marked superposition is drawn, which avoids starving
+counts by thinning oversampled candidates first. This is an
 approximation to a minimum nuclear exclusion distance; it reduces
 realized cell count relative to <code>lambda</code> or
-<code>n_cells</code>.</p>
+<code>n_cells</code>, and the Gaussian-Cox analytic L/K curves do not
+include the hard-core exclusion.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">hc</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CreateSimulationObject.html">CreateSimulationObject</a></span><span class="op">(</span>sims <span class="op">=</span> <span class="fl">1</span>, cell_types <span class="op">=</span> <span class="fl">2</span>, window <span class="op">=</span> <span class="va">win</span><span class="op">)</span></span>
 <span><span class="va">hc</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/GenerateCellTypes.html">GenerateCellTypes</a></span><span class="op">(</span><span class="va">hc</span>, n_cells <span class="op">=</span> <span class="fl">300</span>, abundances <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.1</span>, <span class="fl">0.05</span><span class="op">)</span>,</span>
@@ -234,18 +243,65 @@ realized cell count relative to <code>lambda</code> or
 <span><span class="co">#&gt; [1] 0.5014827</span></span></code></pre></div>
 </div>
 <div class="section level3">
-<h3 id="multi-scale-pair-interactions-extra_shift_mat">Multi-scale pair interactions (<code>extra_shift_mat</code>)<a class="anchor" aria-label="anchor" href="#multi-scale-pair-interactions-extra_shift_mat"></a>
+<h3 id="user-specified-multi-scale-covariance-extra_factors">User-specified multi-scale covariance
+(<code>extra_factors</code>)<a class="anchor" aria-label="anchor" href="#user-specified-multi-scale-covariance-extra_factors"></a>
+</h3>
+<p><code>extra_factors</code> adds any number of user-chosen covariance
+components at different spatial scales. Each component is a list with a
+positive <code>scale</code> and either a length-K <code>loading</code>
+vector or a K x K symmetric positive-semidefinite
+<code>covariance</code> matrix. A rank-one loading with opposite signs
+gives short-range segregation; a positive loading gives attraction. The
+covariance matrices are added to the base M-LGCP covariance and the
+fields are standardised deterministically by the total variance, so
+changing the number or scales of components does not silently reweight
+the simulation by a per-realisation rescale. The scales are Gaussian
+correlation lengths in window units, not hard interaction radii; keep
+<code>n_grid</code> fine enough for the smallest scale.</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">ms_win</span> <span class="op">&lt;-</span> <span class="fu">spatstat.geom</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/spatstat.geom/man/owin.html" class="external-link">owin</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">20</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">20</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">ms</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CreateSimulationObject.html">CreateSimulationObject</a></span><span class="op">(</span>sims <span class="op">=</span> <span class="fl">1</span>, cell_types <span class="op">=</span> <span class="fl">2</span>, window <span class="op">=</span> <span class="va">ms_win</span><span class="op">)</span></span>
+<span><span class="va">ms</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/GenerateCellTypes.html">GenerateCellTypes</a></span><span class="op">(</span><span class="va">ms</span>, n_cells <span class="op">=</span> <span class="fl">4000</span>, abundances <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.2</span>, <span class="fl">0.1</span><span class="op">)</span>,</span>
+<span>  univar_strength <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1.2</span>, <span class="fl">1.2</span><span class="op">)</span>, cluster_scale <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1.5</span>, <span class="fl">1.5</span><span class="op">)</span>,</span>
+<span>  shift_mat <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.4</span>, <span class="fl">0.4</span>, <span class="fl">0</span><span class="op">)</span>, <span class="fl">2</span>, <span class="fl">2</span><span class="op">)</span>,</span>
+<span>  extra_factors <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>scale <span class="op">=</span> <span class="fl">0.5</span>, loading <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>scale <span class="op">=</span> <span class="fl">2</span>, loading <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">0.5</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="op">)</span>,</span>
+<span>  cell_names <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Type_1"</span>, <span class="st">"Type_2"</span><span class="op">)</span>, n_grid <span class="op">=</span> <span class="fl">96</span>, seed <span class="op">=</span> <span class="fl">7</span><span class="op">)</span></span>
+<span><span class="va">stats</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CalculateSpatialStats.html">CalculateSpatialStats</a></span><span class="op">(</span><span class="va">ms</span><span class="op">@</span><span class="va">`Spatial Files`</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span>, stats <span class="op">=</span> <span class="st">"L"</span>,</span>
+<span>  cell_names <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Type_1"</span>, <span class="st">"Type_2"</span><span class="op">)</span>, win <span class="op">=</span> <span class="va">ms</span><span class="op">@</span><span class="va">Window</span>, r_max <span class="op">=</span> <span class="fl">3</span>, n_r <span class="op">=</span> <span class="fl">8</span><span class="op">)</span></span>
+<span><span class="va">stats</span><span class="op">[</span><span class="va">stats</span><span class="op">$</span><span class="va">kind</span> <span class="op">==</span> <span class="st">"Bivariate"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"r"</span>, <span class="st">"value"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;            r     value</span></span>
+<span><span class="co">#&gt; 9  0.0000000 0.0000000</span></span>
+<span><span class="co">#&gt; 10 0.4285714 0.3678112</span></span>
+<span><span class="co">#&gt; 11 0.8571429 0.7803271</span></span>
+<span><span class="co">#&gt; 12 1.2857143 1.2713440</span></span>
+<span><span class="co">#&gt; 13 1.7142857 1.7610382</span></span>
+<span><span class="co">#&gt; 14 2.1428571 2.2416806</span></span>
+<span><span class="co">#&gt; 15 2.5714286 2.7078215</span></span>
+<span><span class="co">#&gt; 16 3.0000000 3.1530174</span></span></code></pre></div>
+<p>More scales and full matrices are more flexible but harder to
+identify from a single core; this interface is intended for simulation
+or carefully constrained fitting.
+<code>CalculateSpatialStats(..., params = ...)</code> uses the same
+covariance components for the theoretical L/K/pcf curves when
+<code>params</code> includes <code>extra_factors</code> and the base
+correlation matrix <code>R</code>.</p>
+</div>
+<div class="section level3">
+<h3 id="legacy-pair-specific-extra-scale-extra_shift_mat">Legacy pair-specific extra scale (<code>extra_shift_mat</code>)<a class="anchor" aria-label="anchor" href="#legacy-pair-specific-extra-scale-extra_shift_mat"></a>
 </h3>
 <p><code>extra_shift_mat</code> and <code>extra_scale</code> add an
-independent interaction component at a second spatial scale. Combined
-with the base <code>shift_mat</code>, this can produce cross-type curves
-that are negative at short range and positive at long range, which a
-single shift cannot do. This feature is experimental; its analytical
-curves use an approximate variance standardization, and estimation of
-the extra component is not yet implemented. In the example below, the
-base shift is weakly attractive (0.4) while the extra component is
-strongly segregating (1) at the smaller scale 0.5.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+independent interaction component at a second spatial scale. This is the
+original prototype and is retained for backward compatibility; prefer
+<code>extra_factors</code>, which guarantees a PSD covariance, uses
+deterministic total-variance standardisation, and supports several
+scales. The legacy analytical curves use an approximate variance
+standardisation. In the example below, the base shift is weakly
+attractive (0.4) while the extra component is strongly segregating (1)
+at the smaller scale 0.5.</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ms_win</span> <span class="op">&lt;-</span> <span class="fu">spatstat.geom</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/spatstat.geom/man/owin.html" class="external-link">owin</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">20</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">20</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">ms</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CreateSimulationObject.html">CreateSimulationObject</a></span><span class="op">(</span>sims <span class="op">=</span> <span class="fl">1</span>, cell_types <span class="op">=</span> <span class="fl">2</span>, window <span class="op">=</span> <span class="va">ms_win</span><span class="op">)</span></span>
 <span><span class="va">ms</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/GenerateCellTypes.html">GenerateCellTypes</a></span><span class="op">(</span><span class="va">ms</span>, n_cells <span class="op">=</span> <span class="fl">4000</span>, abundances <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.2</span>, <span class="fl">0.1</span><span class="op">)</span>,</span>
@@ -280,7 +336,7 @@ state; call <code><a href="https://rdrr.io/r/base/Random.html" class="external-l
 reproducible workflow. The multitype engine sets the seed it is given
 per simulation; columns and row order are deterministic for a fixed seed
 and input.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">a</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CreateSimulationObject.html">CreateSimulationObject</a></span><span class="op">(</span>sims <span class="op">=</span> <span class="fl">1</span>, cell_types <span class="op">=</span> <span class="fl">2</span>, window <span class="op">=</span> <span class="va">win</span><span class="op">)</span></span>
 <span><span class="va">b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CreateSimulationObject.html">CreateSimulationObject</a></span><span class="op">(</span>sims <span class="op">=</span> <span class="fl">1</span>, cell_types <span class="op">=</span> <span class="fl">2</span>, window <span class="op">=</span> <span class="va">win</span><span class="op">)</span></span>
 <span><span class="va">a</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/GenerateCellTypes.html">GenerateCellTypes</a></span><span class="op">(</span><span class="va">a</span>, n_cells <span class="op">=</span> <span class="fl">200</span>, abundances <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.15</span>, <span class="fl">0.05</span><span class="op">)</span>,</span>

@@ -12,7 +12,8 @@ and multitype cell labels from a multivariate log-Gaussian Cox process.
 \seealso{
 Useful links:
 \itemize{
-  \item \url{https://github.com/FridleyLab/scSpatialSIM}
+  \item \url{https://fridleylab.github.io/scSpatialSIM/}
+  \item \url{https://github.com/FridleyLab/scSpatialSIM/}
 }
 
 }

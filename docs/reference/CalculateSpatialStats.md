@@ -56,19 +56,23 @@ CalculateL(data, ...)
 
 - correction_K:
 
-  Edge correction for K.
+  Edge correction for K, passed to `spatstat.explore`. Aliases such as
+  `"isot"` and `"best"` are supported.
 
 - correction_G:
 
-  Edge correction for G.
+  Edge correction for G, passed to `spatstat.explore`.
 
 - correction_L:
 
-  Edge correction for L.
+  Edge correction for L, passed to `spatstat.explore`. Aliases such as
+  `"isot"` and `"best"` are supported.
 
 - correction_pcf:
 
-  Edge correction for the pair correlation function.
+  Edge correction for the pair correlation function, passed to
+  `spatstat.explore`. Aliases such as `"isot"` and `"best"` are
+  supported.
 
 - win:
 

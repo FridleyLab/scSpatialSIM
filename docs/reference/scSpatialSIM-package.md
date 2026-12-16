@@ -8,7 +8,9 @@ process.
 
 Useful links:
 
-- <https://github.com/FridleyLab/scSpatialSIM>
+- <https://fridleylab.github.io/scSpatialSIM/>
+
+- <https://github.com/FridleyLab/scSpatialSIM/>
 
 ## Author
 

@@ -204,6 +204,143 @@ thin_hardcore_r <- function(x, y, min_dist) {
   1 - 2 * min(max(s, 0), 1)
 }
 
+# Validate and canonicalize user-supplied multi-scale covariance components.
+# Each component is list(scale = positive, loading = length-K) for a rank-one
+# factor or list(scale = positive, covariance = K x K PSD matrix). Components at
+# the same scale are combined by summing their covariance matrices.
+.normalize_extra_factors <- function(extra_factors, K) {
+  if (is.null(extra_factors)) return(list())
+  if (!is.list(extra_factors)) {
+    stop("`extra_factors` must be a list of components, each with `scale` and `loading` or `covariance`.")
+  }
+  if (length(extra_factors) == 0) return(list())
+
+  out <- list()
+  for (idx in seq_along(extra_factors)) {
+    comp <- extra_factors[[idx]]
+    if (!is.list(comp) || is.null(comp$scale)) {
+      stop("Each component of `extra_factors` must be a list with a `scale`.")
+    }
+    s <- comp$scale
+    if (!is.numeric(s) || length(s) != 1 || !is.finite(s) || s <= 0) {
+      stop("Each `extra_factors` component needs one positive finite `scale`.")
+    }
+    has_loading <- !is.null(comp$loading)
+    has_covariance <- !is.null(comp$covariance)
+    if (has_loading == has_covariance) {
+      stop("Each `extra_factors` component must supply exactly one of `loading` or `covariance`.")
+    }
+
+    if (has_loading) {
+      a <- comp$loading
+      if (!is.numeric(a) || length(a) != K || any(!is.finite(a))) {
+        stop("Each `loading` must be a finite numeric vector of length K (the number of cell types).")
+      }
+      B <- tcrossprod(as.numeric(a))
+    } else {
+      B <- comp$covariance
+      if (!is.matrix(B) || !is.numeric(B) || nrow(B) != K || ncol(B) != K) {
+        stop("Each `covariance` must be a K x K numeric matrix.")
+      }
+      if (any(!is.finite(B))) {
+        stop("Each `covariance` matrix must contain finite values.")
+      }
+      if (max(abs(B - t(B))) > 1e-8) {
+        stop("Each `covariance` matrix must be symmetric.")
+      }
+      B <- 0.5 * (B + t(B))
+      ev <- eigen(B, symmetric = TRUE)
+      if (min(ev$values) < -1e-8) {
+        stop("Each `covariance` matrix must be positive semidefinite.")
+      }
+      if (min(ev$values) < 0) {
+        ev$values <- pmax(ev$values, 0)
+        B <- ev$vectors %*% diag(ev$values, nrow = K) %*% t(ev$vectors)
+      }
+    }
+    if (max(abs(B)) < 1e-12) next
+
+    matched <- FALSE
+    if (length(out) > 0) {
+      for (j in seq_along(out)) {
+        if (abs(out[[j]]$scale - s) <= 1e-10 * max(1, abs(s), abs(out[[j]]$scale))) {
+          out[[j]]$covariance <- out[[j]]$covariance + B
+          matched <- TRUE
+          break
+        }
+      }
+    }
+    if (!matched) {
+      out[[length(out) + 1L]] <- list(scale = as.numeric(s), covariance = B)
+    }
+  }
+  out
+}
+
+.extra_factor_total_variance <- function(extra_factors, K) {
+  v <- rep(1, K)
+  if (length(extra_factors) > 0) {
+    for (fac in extra_factors) v <- v + diag(fac$covariance)
+  }
+  v
+}
+
+.extra_factor_cov <- function(u, a, b, extra_factors) {
+  if (length(extra_factors) == 0) return(rep(0, length(u)))
+  total <- rep(0, length(u))
+  for (fac in extra_factors) {
+    total <- total + fac$covariance[a, b] * exp(-(u^2) / (2 * fac$scale^2))
+  }
+  total
+}
+
+# Correlation at zero distance implied by the base covariance plus all extra
+# factor components. Used by the exclusive-label hotspot rules, which need the
+# total cross-type association before radius-specific decay is applied.
+.extra_factor_cor_zero <- function(phi, R, extra_factors) {
+  K <- length(phi)
+  v <- .extra_factor_total_variance(extra_factors, K)
+  out <- matrix(0, K, K)
+  for (i in seq_len(K)) {
+    for (j in seq_len(K)) {
+      out[i, j] <- (.extended_base_cov(0, i, j, phi, R) +
+                      .extra_factor_cov(0, i, j, extra_factors)) / sqrt(v[i] * v[j])
+    }
+  }
+  out
+}
+
+# Add multi-scale latent Gaussian fields from canonical extra_factors. Each
+# factor contributes a covariance matrix at its own Gaussian scale. Fields are
+# added on the raw standardized-GRF scale; the caller divides all fields by the
+# deterministic total standard deviation (sqrt(1 + diag(B_total))).
+sample_extra_factor_fields <- function(grf, win, n_grid, extra_factors) {
+  if (length(extra_factors) == 0) return(grf)
+  K <- length(grf$fields)
+  for (fac in extra_factors) {
+    B <- fac$covariance
+    ev <- eigen(B, symmetric = TRUE)
+    keep <- ev$values > 1e-10
+    if (!any(keep)) next
+    vals <- ev$values[keep]
+    A <- ev$vectors[, keep, drop = FALSE] %*% diag(sqrt(vals), nrow = length(vals))
+    q <- ncol(A)
+    sf <- sample_correlated_grf(
+      win = win, phi_vec = rep(fac$scale, q),
+      R = diag(q), n_grid = n_grid
+    )
+    for (j in seq_len(q)) {
+      wfield <- sf$fields[[j]]
+      for (k in seq_len(K)) {
+        if (abs(A[k, j]) > 1e-12) {
+          grf$fields[[k]] <- grf$fields[[k]] + A[k, j] * wfield
+        }
+      }
+    }
+  }
+  grf
+}
+
 # Add independent pair-specific random fields at an extra spatial scale.
 # Positive rho adds a shared component (attraction at that scale); negative rho
 # adds opposite-sign loadings (segregation at that scale).
@@ -237,8 +374,11 @@ add_extra_grf_components <- function(grf, win, n_grid, extra_shift_mat, extra_sc
 # hotspot-focused exclusion/attraction rules for univariately unclustered types.
 build_multitype_multipliers <- function(Z, Z_grid, univar_strength, R,
                                         hotspot_quantile, hot_q = NULL,
-                                        use_hotspot = TRUE) {
+                                        use_hotspot = TRUE, cross_cor = R) {
   K <- length(univar_strength)
+  if (!is.matrix(cross_cor) || nrow(cross_cor) != K || ncol(cross_cor) != K) {
+    cross_cor <- R
+  }
   n_grid <- nrow(Z_grid[[1]])
   n_pts <- if (is.null(Z)) 0L else nrow(Z)
   m_pts <- if (is.null(Z)) NULL else matrix(1, nrow = n_pts, ncol = K)
@@ -279,7 +419,7 @@ build_multitype_multipliers <- function(Z, Z_grid, univar_strength, R,
         excl_g <- matrix(0, n_grid, n_grid)
         has_excl <- FALSE
         for (j in clustered_idx) {
-          rho_kj <- R[k, j]
+          rho_kj <- cross_cor[k, j]
           if (rho_kj < -1e-6) {
             strength <- (-rho_kj) * 0.95
             excl_g <- 1 - (1 - excl_g) * (1 - strength * hot_grid[[as.character(j)]])
@@ -328,7 +468,8 @@ simulate_multitype_cells <- function(
     label_counts = NULL,                    # exact foreground counts (exclusive mode)
     min_dist = NULL,                        # hard-core inhibition distance (optional)
     extra_shift_mat = NULL,                 # extra pair-specific shift at another scale
-    extra_scale = NULL                      # scale for extra pair fields
+    extra_scale = NULL,                     # scale for extra pair fields
+    extra_factors = NULL                    # user-specified multi-scale covariance factors
 ) {
   if (!is.null(seed)) set.seed(seed)
   label_mode <- match.arg(label_mode)
@@ -374,6 +515,13 @@ simulate_multitype_cells <- function(
     stop("`shift_mat` must be symmetric.")
   }
 
+  extra_factors <- .normalize_extra_factors(extra_factors, K)
+  if (length(extra_factors) > 0 && !is.null(extra_shift_mat)) {
+    stop("Use either `extra_factors` or the legacy `extra_shift_mat`/`extra_scale`, not both.")
+  }
+  if (length(extra_factors) > 0 && !is.null(extra_scale)) {
+    stop("`extra_scale` only applies to the legacy `extra_shift_mat` interface; specify `scale` inside each `extra_factors` component.")
+  }
   if (!is.null(extra_shift_mat)) {
     if (!is.matrix(extra_shift_mat) || nrow(extra_shift_mat) != K || ncol(extra_shift_mat) != K) {
       stop("`extra_shift_mat` must be a K x K matrix.")
@@ -470,13 +618,22 @@ simulate_multitype_cells <- function(
   }
 
   grid_res <- max(diff(win$xrange), diff(win$yrange)) / n_grid
-  if (min(cluster_scale) < 2 * grid_res) {
-    warning("`n_grid` may be too coarse for the smallest `cluster_scale`; increase `n_grid`.")
+  min_scale <- min(cluster_scale)
+  if (length(extra_factors) > 0) {
+    min_scale <- min(min_scale, vapply(extra_factors, function(f) f$scale, numeric(1)))
+  }
+  if (min_scale < 2 * grid_res) {
+    if (length(extra_factors) > 0) {
+      warning("`n_grid` may be too coarse for the smallest `cluster_scale` or `extra_factors` scale; increase `n_grid`.")
+    } else {
+      warning("`n_grid` may be too coarse for the smallest `cluster_scale`; increase `n_grid`.")
+    }
   }
 
   # 1. Convert shift matrix -> valid PSD correlation matrix
   cor_info <- shift_to_cor(shift_mat)
   R <- cor_info$R
+  has_extra <- length(extra_factors) > 0
 
   # 1b. Independent-Cox (non-exclusive) mode: each type is its own Cox process
   # and the types are combined as a marked superposition with no Background
@@ -485,19 +642,32 @@ simulate_multitype_cells <- function(
   if (label_mode == "independent") {
     grf <- sample_correlated_grf(win = win, phi_vec = cluster_scale, R = R, n_grid = n_grid)
     extra_info <- list()
-    if (!is.null(extra_shift_mat)) {
+    if (has_extra) {
+      grf <- sample_extra_factor_fields(grf, win, n_grid, extra_factors)
+      extra_info <- lapply(extra_factors, function(f) {
+        list(scale = f$scale, covariance = f$covariance)
+      })
+    } else if (!is.null(extra_shift_mat)) {
       ex <- add_extra_grf_components(grf, win, n_grid, extra_shift_mat, extra_scale)
       grf <- ex$grf
       extra_info <- ex$extra_info
     }
     Z_grid <- vector("list", K)
-    for (k in seq_len(K)) {
-      fk <- grf$fields[[k]]
-      mu <- mean(fk)
-      sd <- stats::sd(as.vector(fk))
-      if (!is.finite(sd) || sd < 1e-12) sd <- 1
-      Z_grid[[k]] <- (fk - mu) / sd
-      grf$fields[[k]] <- Z_grid[[k]]
+    if (has_extra) {
+      total_var <- .extra_factor_total_variance(extra_factors, K)
+      for (k in seq_len(K)) {
+        Z_grid[[k]] <- grf$fields[[k]] / sqrt(total_var[k])
+        grf$fields[[k]] <- Z_grid[[k]]
+      }
+    } else {
+      for (k in seq_len(K)) {
+        fk <- grf$fields[[k]]
+        mu <- mean(fk)
+        sd <- stats::sd(as.vector(fk))
+        if (!is.finite(sd) || sd < 1e-12) sd <- 1
+        Z_grid[[k]] <- (fk - mu) / sd
+        grf$fields[[k]] <- Z_grid[[k]]
+      }
     }
     # Independent labels are a marked superposition of the correlated Cox
     # fields: each type's intensity uses only its own field and sigma. The
@@ -619,6 +789,7 @@ simulate_multitype_cells <- function(
         min_dist = min_dist,
         extra_shift_mat = extra_shift_mat,
         extra_scale = extra_scale,
+        extra_factors = extra_factors,
         extra_info = extra_info,
         seed = seed,
         call = match.call()
@@ -667,30 +838,51 @@ simulate_multitype_cells <- function(
   # 3. Sample correlated stationary GRFs and evaluate at cell locations & grid
   grf <- sample_correlated_grf(win = win, phi_vec = cluster_scale, R = R, n_grid = n_grid)
   extra_info <- list()
-  if (!is.null(extra_shift_mat)) {
+  if (has_extra) {
+    grf <- sample_extra_factor_fields(grf, win, n_grid, extra_factors)
+    extra_info <- lapply(extra_factors, function(f) {
+      list(scale = f$scale, covariance = f$covariance)
+    })
+  } else if (!is.null(extra_shift_mat)) {
     ex <- add_extra_grf_components(grf, win, n_grid, extra_shift_mat, extra_scale)
     grf <- ex$grf
     extra_info <- ex$extra_info
   }
   Z <- matrix(0, nrow = n_pts, ncol = K)
   Z_grid <- vector("list", K)
+  cross_cor <- R
 
-  for (k in seq_len(K)) {
-    zk <- if (use_cpp) {
-      interp_grid_pts_cpp(grf$fields[[k]], x, y, grf$xr, grf$yr)
-    } else {
-      interp_grid_pts(grf$fields[[k]], x, y, grf$xr, grf$yr)
+  if (has_extra) {
+    total_var <- .extra_factor_total_variance(extra_factors, K)
+    for (k in seq_len(K)) grf$fields[[k]] <- grf$fields[[k]] / sqrt(total_var[k])
+    for (k in seq_len(K)) {
+      Z[, k] <- if (use_cpp) {
+        interp_grid_pts_cpp(grf$fields[[k]], x, y, grf$xr, grf$yr)
+      } else {
+        interp_grid_pts(grf$fields[[k]], x, y, grf$xr, grf$yr)
+      }
+      Z_grid[[k]] <- grf$fields[[k]]
     }
-    mu_z <- mean(zk)
-    sd_z <- stats::sd(zk)
-    if (sd_z < 1e-12) sd_z <- 1
-    Z[, k] <- (zk - mu_z) / sd_z
-    Z_grid[[k]] <- (grf$fields[[k]] - mu_z) / sd_z
+    cross_cor <- .extra_factor_cor_zero(cluster_scale, R, extra_factors)
+  } else {
+    for (k in seq_len(K)) {
+      zk <- if (use_cpp) {
+        interp_grid_pts_cpp(grf$fields[[k]], x, y, grf$xr, grf$yr)
+      } else {
+        interp_grid_pts(grf$fields[[k]], x, y, grf$xr, grf$yr)
+      }
+      mu_z <- mean(zk)
+      sd_z <- stats::sd(zk)
+      if (sd_z < 1e-12) sd_z <- 1
+      Z[, k] <- (zk - mu_z) / sd_z
+      Z_grid[[k]] <- (grf$fields[[k]] - mu_z) / sd_z
+    }
   }
 
   # 4-5. Build spatial intensity multipliers m_k(x) >= 0 on points and grid,
   # including hotspot-focused exclusion/attraction for non-clustered types.
-  mult <- build_multitype_multipliers(Z, Z_grid, univar_strength, R, hotspot_quantile)
+  mult <- build_multitype_multipliers(Z, Z_grid, univar_strength, R, hotspot_quantile,
+                                      cross_cor = cross_cor)
   m_pts <- mult$m_pts
   m_grid <- mult$m_grid
 
@@ -813,6 +1005,7 @@ simulate_multitype_cells <- function(
       min_dist = min_dist,
       extra_shift_mat = extra_shift_mat,
       extra_scale = extra_scale,
+      extra_factors = extra_factors,
       extra_info = extra_info,
       seed = seed,
       call = match.call()
@@ -915,6 +1108,45 @@ theoretical_pcf_extended <- function(r_vals, sigma, phi, R,
     .extended_extra_cov(0, j, j, extra_shift_mat, extra_scale)
   cov_raw <- .extended_base_cov(r_vals, i, j, phi, R) +
     .extended_extra_cov(r_vals, i, j, extra_shift_mat, extra_scale)
+  exp(sigma[i] * sigma[j] * cov_raw / sqrt(v_i * v_j))
+}
+
+# Analytical Gaussian-Cox L(r) - r for the base M-LGCP plus user-supplied
+# multi-scale covariance factors B_s * exp(-r^2 / (2 * scale_s^2)). The total
+# covariance is standardised by v_k = 1 + sum_s B_s,kk, matching the simulator's
+# deterministic stationary field normalisation.
+theoretical_L_minus_r_factors <- function(r_vals, sigma, phi, R,
+                                          extra_factors, i, j) {
+  extra_factors <- .normalize_extra_factors(extra_factors, length(sigma))
+  if (sigma[i] == 0 || sigma[j] == 0) return(rep(0, length(r_vals)))
+  r_max <- max(r_vals)
+  if (r_max <= 0) return(rep(0, length(r_vals)))
+  v_i <- .extended_base_cov(0, i, i, phi, R) +
+    .extra_factor_cov(0, i, i, extra_factors)
+  v_j <- .extended_base_cov(0, j, j, phi, R) +
+    .extra_factor_cov(0, j, j, extra_factors)
+  u <- seq(0, r_max, length.out = 300)
+  du <- u[2] - u[1]
+  cov_raw <- .extended_base_cov(u, i, j, phi, R) +
+    .extra_factor_cov(u, i, j, extra_factors)
+  cov_norm <- cov_raw / sqrt(v_i * v_j)
+  g_u <- exp(sigma[i] * sigma[j] * cov_norm)
+  integrand <- 2 * pi * u * g_u
+  K_u <- c(0, cumsum(0.5 * (integrand[-length(u)] + integrand[-1]) * du))
+  L_minus_r_u <- sqrt(K_u / pi) - u
+  stats::approx(u, L_minus_r_u, xout = r_vals)$y
+}
+
+theoretical_pcf_factors <- function(r_vals, sigma, phi, R,
+                                    extra_factors, i, j) {
+  extra_factors <- .normalize_extra_factors(extra_factors, length(sigma))
+  if (sigma[i] == 0 || sigma[j] == 0) return(rep(1, length(r_vals)))
+  v_i <- .extended_base_cov(0, i, i, phi, R) +
+    .extra_factor_cov(0, i, i, extra_factors)
+  v_j <- .extended_base_cov(0, j, j, phi, R) +
+    .extra_factor_cov(0, j, j, extra_factors)
+  cov_raw <- .extended_base_cov(r_vals, i, j, phi, R) +
+    .extra_factor_cov(r_vals, i, j, extra_factors)
   exp(sigma[i] * sigma[j] * cov_raw / sqrt(v_i * v_j))
 }
 

@@ -226,6 +226,7 @@ GenerateCellTypeCores <- function(sim_object, core_size, n_cores = 1L,
       min_dist = p$min_dist,
       extra_shift_mat = p$extra_shift_mat,
       extra_scale = p$extra_scale,
+      extra_factors = p$extra_factors,
       x_grid = NULL, y_grid = NULL,
       core_size = core_size, core_shape = shape,
       source_window = large_win, parent_sims = n_parent
