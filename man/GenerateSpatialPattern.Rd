@@ -20,7 +20,7 @@ GenerateSpatialPattern(
 
 \item{...}{Additional arguments passed to 'rpoispp'.}
 
-\item{overwrite}{boolean indicating whether or not to replace point patterns if they exist in object}
+\item{overwrite}{boolean indicating whether or not to replace point patterns if they exist in object. When \code{TRUE}, existing downstream tissue, holes, cell types, and \code{Spatial Files} are cleared.}
 
 \item{gridded}{boolean value to whether or not simulate the point pattern in a grid. See details for more.}
 
@@ -40,6 +40,10 @@ to the 'Patterns' slot of the 'sim_object'. Additional arguments can be passed t
 The \code{gridded} parameter is used for simulating point patterns that would represent som spatial transcriptomic
 technologies such as visium, where rather than like cell being randomly distributed in a sample, the spots where
 data is measured is evenly spaced.
+
+When \code{overwrite = TRUE}, existing \code{Patterns} are replaced and
+downstream \code{Tissue}, \code{Holes}, \code{CellTypes}, and
+\code{Spatial Files} content is cleared so stale geometry cannot be reused.
 }
 \examples{
 sim_object <- CreateSimulationObject()

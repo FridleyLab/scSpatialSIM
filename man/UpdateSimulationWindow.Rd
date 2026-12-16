@@ -23,6 +23,9 @@ The \code{UpdateSimulationWindow()} function checks that the input \code{sim_obj
 'SpatSimObj', that the input \code{window} is not null and is of class 'owin'.
 If these checks pass, the function updates the simulation window in the input \code{sim_object} and
 returns the updated \code{SpatSimObj} object.
+The window cannot be updated after point patterns, tissue, holes, or cell
+types have been generated; create a new object instead so stale coordinates
+are not reused.
 }
 \examples{
 # Create a simulation object

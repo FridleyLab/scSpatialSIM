@@ -75,7 +75,10 @@ the existing window with a new one.</p>
     <p>The <code>UpdateSimulationWindow()</code> function checks that the input <code>sim_object</code> is of class
 'SpatSimObj', that the input <code>window</code> is not null and is of class 'owin'.
 If these checks pass, the function updates the simulation window in the input <code>sim_object</code> and
-returns the updated <code>SpatSimObj</code> object.</p>
+returns the updated <code>SpatSimObj</code> object.
+The window cannot be updated after point patterns, tissue, holes, or cell
+types have been generated; create a new object instead so stale coordinates
+are not reused.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

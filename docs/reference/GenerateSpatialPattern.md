@@ -33,7 +33,8 @@ GenerateSpatialPattern(
 - overwrite:
 
   boolean indicating whether or not to replace point patterns if they
-  exist in object
+  exist in object. When `TRUE`, existing downstream tissue, holes, cell
+  types, and `Spatial Files` are cleared.
 
 - gridded:
 
@@ -62,6 +63,10 @@ The `gridded` parameter is used for simulating point patterns that would
 represent som spatial transcriptomic technologies such as visium, where
 rather than like cell being randomly distributed in a sample, the spots
 where data is measured is evenly spaced.
+
+When `overwrite = TRUE`, existing `Patterns` are replaced and downstream
+`Tissue`, `Holes`, `CellTypes`, and `Spatial Files` content is cleared
+so stale geometry cannot be reused.
 
 ## Examples
 

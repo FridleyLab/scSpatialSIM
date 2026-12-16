@@ -29,7 +29,9 @@ The `UpdateSimulationWindow()` function checks that the input
 `sim_object` is of class 'SpatSimObj', that the input `window` is not
 null and is of class 'owin'. If these checks pass, the function updates
 the simulation window in the input `sim_object` and returns the updated
-`SpatSimObj` object.
+`SpatSimObj` object. The window cannot be updated after point patterns,
+tissue, holes, or cell types have been generated; create a new object
+instead so stale coordinates are not reused.
 
 ## See also
 

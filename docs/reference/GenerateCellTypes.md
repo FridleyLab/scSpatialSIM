@@ -128,7 +128,10 @@ GenerateCellTypes(
   type with `sigma = 0` has flat intensity and is homogeneous.
   Independent mode generates its own point locations, so it requires a
   fresh object without Patterns/Spatial Files and does not accept
-  `n_cells`, `counts`, or `base_pts`.
+  `n_cells`, `counts`, or `base_pts`. If `label_mode` is omitted and the
+  supplied abundances sum to 1 (a fully classified sample with no
+  Background), the function uses `"independent"` with a message;
+  otherwise it uses `"exclusive"`.
 
 - n_cells:
 

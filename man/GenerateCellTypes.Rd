@@ -90,7 +90,10 @@ correlates fields and both types have \code{sigma > 0}; a type with
 \code{sigma = 0} has flat intensity and is homogeneous. Independent mode
 generates its own point locations, so it requires a fresh object without
 Patterns/Spatial Files and does not accept \code{n_cells}, \code{counts}, or
-\code{base_pts}.}
+\code{base_pts}. If \code{label_mode} is omitted and the supplied
+abundances sum to 1 (a fully classified sample with no Background), the
+function uses \code{"independent"} with a message; otherwise it uses
+\code{"exclusive"}.}
 
 \item{n_cells}{Optional exact total number of base cells per simulation. Only
 used when no base points already exist (no Patterns/Spatial Files/base_pts).

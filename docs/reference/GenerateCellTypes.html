@@ -181,7 +181,10 @@ correlates fields and both types have <code>sigma &gt; 0</code>; a type with
 <code>sigma = 0</code> has flat intensity and is homogeneous. Independent mode
 generates its own point locations, so it requires a fresh object without
 Patterns/Spatial Files and does not accept <code>n_cells</code>, <code>counts</code>, or
-<code>base_pts</code>.</p></dd>
+<code>base_pts</code>. If <code>label_mode</code> is omitted and the supplied
+abundances sum to 1 (a fully classified sample with no Background), the
+function uses <code>"independent"</code> with a message; otherwise it uses
+<code>"exclusive"</code>.</p></dd>
 
 
 <dt id="arg-n-cells">n_cells<a class="anchor" aria-label="anchor" href="#arg-n-cells"></a></dt>

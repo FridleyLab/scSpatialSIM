@@ -5,7 +5,7 @@
 #' @param sim_object A 'SpatSimObj' containing a window.
 #' @param lambda The intensity of the point pattern Default is 25.
 #' @param ... Additional arguments passed to 'rpoispp'.
-#' @param overwrite boolean indicating whether or not to replace point patterns if they exist in object
+#' @param overwrite boolean indicating whether or not to replace point patterns if they exist in object. When \code{TRUE}, existing downstream tissue, holes, cell types, and \code{Spatial Files} are cleared.
 #' @param gridded boolean value to whether or not simulate the point pattern in a grid. See details for more.
 #' @param grid_shift the amount to move alternative columns down when gridded; between -0.5 and 0.5
 #'
@@ -18,6 +18,10 @@
 #'  The `gridded` parameter is used for simulating point patterns that would represent som spatial transcriptomic
 #'  technologies such as visium, where rather than like cell being randomly distributed in a sample, the spots where
 #'  data is measured is evenly spaced.
+#'
+#'  When \code{overwrite = TRUE}, existing \code{Patterns} are replaced and
+#'  downstream \code{Tissue}, \code{Holes}, \code{CellTypes}, and
+#'  \code{Spatial Files} content is cleared so stale geometry cannot be reused.
 #'
 #' @export
 #' @examples
