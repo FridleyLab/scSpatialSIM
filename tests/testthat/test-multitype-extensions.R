@@ -91,6 +91,25 @@ test_that("independent-mode hard-core thinning preserves realized counts", {
   d <- stats::dist(s$df[, c("x", "y")])
   expect_gte(min(d), 0.5 - 1e-8)
   expect_gt(s$n_points, 150)
+  expect_equal(nrow(s$probs), s$n_points)
+  expect_equal(nrow(s$df), s$n_points)
+})
+
+test_that("independent-mode hard-core thinning keeps probability columns aligned", {
+  skip_on_cran()
+  win <- spatstat.geom::owin(c(0, 10), c(0, 10))
+  obj <- CreateSimulationObject(sims = 1, cell_types = 2, window = win)
+  obj <- GenerateCellTypes(obj, lambda = 30,
+    abundances = c(0.5, 0.5), univar_strength = c(1.2, 0.8),
+    cluster_scale = c(0.65, 0.65),
+    shift_mat = matrix(c(0, 0.2, 0.2, 0), 2, 2),
+    cell_names = c("A", "B"), n_grid = 64, seed = 11,
+    label_mode = "independent", min_dist = 0.5, store_grids = FALSE)
+  df <- obj@`Spatial Files`[[1]]
+  expect_equal(nrow(df), length(df$x))
+  expect_equal(nrow(df), obj@CellTypes@Diagnostics$n_points)
+  expect_true(all(is.finite(df[["Cell 1 Probability"]])))
+  expect_true(all(is.finite(df[["Cell 2 Probability"]])))
 })
 
 test_that("extra short-range component can change bivariate sign", {

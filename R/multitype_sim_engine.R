@@ -739,7 +739,7 @@ simulate_multitype_cells <- function(
       x <- x[ord][keep_hc]
       y <- y[ord][keep_hc]
       labels <- labels[ord][keep_hc]
-      probs <- probs[ord, , drop = FALSE]
+      probs <- probs[ord, , drop = FALSE][keep_hc, , drop = FALSE]
       n_pts <- length(x)
       if (n_pts == 0) {
         stop("Independent mode produced no labeled cells after `min_dist` thinning; check lambda, abundances and min_dist.")
