@@ -23,6 +23,27 @@
 
 ## Bug fixes and documentation
 
+- Corrected `shift_mat` and `extra_shift_mat` documentation: negative values
+  (including `-1`) are independence, `0` is strongest colocalization, `0.5` is
+  independence, and `1` is strongest segregation.
+- `CalculateSpatialStats()` now returns `NA` theoretical L/K/pcf values for
+  exclusive-label hotspot pairs (one `sigma = 0` type with nonzero cross-shift),
+  whose simulation rule is outside the analytic Gaussian-Cox model. Exact K/L
+  requests now report `reference_used = "theoretical"` when the exact reference
+  cannot be computed instead of claiming it was used.
+- `EstimateSimulationParameters()` now uses the requested edge correction in its
+  returned `empirical_stats`, validates absent foreground types, normalizes
+  fully classified abundances to sum to 1, and keeps zero-`sigma` loadings at
+  zero. `GenerateCellTypes()` automatically uses independent labels when the
+  requested abundances sum to 1 and `label_mode` was not supplied.
+- `GenerateSpatialPattern(overwrite = TRUE)` now clears downstream tissue,
+  holes, cell types, and `Spatial Files`; `UpdateSimulationWindow()` rejects
+  objects that already contain generated spatial content. Default `plot()` on a
+  `SpatSimObj` now works, gridded patterns respect circular windows, invalid
+  `stats` arguments error, and `CreateSpatialList()` reports empty `Spatial
+  Files` cleanly.
+- Fixed `CreateSpatialList(multihit_action = "random")` for cells positive for
+  more than two types.
 - Fixed edge-correction alias handling for `isot`/`isotropic`, `trans`/`translate`,
   `none`, and `best` in spatial statistics and parameter estimation.
 - Fixed independent-mode zero-`sigma` handling and post-label hard-core thinning.

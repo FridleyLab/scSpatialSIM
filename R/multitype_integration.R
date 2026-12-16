@@ -35,8 +35,10 @@ multitype_palette <- function(cell_names) {
 #'   give broader, smoother patches. It is isotropic and is the closest analogue
 #'   to the standard deviation of the old Gaussian kernels.
 #' @param shift_mat K x K symmetric matrix with entries in \code{[-1, 1]}.
-#'   Positive values shift types apart (segregation), negative values indicate
-#'   independence, and zero means colocalization. See Details.
+#'   Entries below 0 (including -1) encode independence (correlation 0). Entries
+#'   between 0 and 1 map to correlation \code{1 - 2 * shift}: 0 is strongest
+#'   colocalization, 0.5 is independence, and 1 is strongest segregation. See
+#'   Details.
 #' @param cell_names Character vector of K unique cell-type names. Cannot include
 #'   \code{"Background"}.
 #' @param n_grid Integer latent-field grid resolution.
@@ -79,8 +81,9 @@ multitype_palette <- function(cell_names) {
 #'   Gaussian-Cox analytic L/K curves do not include hard-core inhibition.
 #' @param extra_shift_mat Optional K x K symmetric matrix for an additional
 #'   short/spatial-scale interaction component, using the same convention as
-#'   \code{shift_mat} (0 = attraction, 0.5 = independence, 1 = segregation,
-#'   -1 = independent). This is an experimental multi-scale bivariate extension:
+#'   \code{shift_mat} (negative/-1 = independent, 0 = strongest attraction,
+#'   0.5 = independence, 1 = strongest segregation). This is an experimental
+#'   multi-scale bivariate extension:
 #'   a negative short-range component combined with a positive large-scale
 #'   component allows cross-type L(r) curves that change sign with radius.
 #' @param extra_scale Positive scalar or K x K matrix giving the spatial scale
@@ -111,7 +114,11 @@ multitype_palette <- function(cell_names) {
 #'   clustered type's hotspots are excluded from that type using the
 #'   \code{hotspot_quantile} threshold. Labels are assigned exclusively, with an
 #'   explicit Background class, and the calibration step matches the requested
-#'   marginal abundances.
+#'   marginal abundances. Because this hotspot-exclusion/attraction rule is not
+#'   part of the analytic Gaussian-Cox model, theoretical L/K/pcf curves for a
+#'   pair with one \code{sigma = 0} type and nonzero cross-correlation return
+#'   \code{NA} in exclusive mode. In independent mode the rule is bypassed, so
+#'   those theoretical curves are available (flat for the zero-sigma type).
 #'
 #'   In plain language, \code{phi} controls how wide the hot and cold regions
 #'   are, while \code{sigma} controls how strongly cells sort into the hot parts
@@ -183,6 +190,7 @@ GenerateCellTypes <- function(sim_object, lambda = NULL, abundances = NULL,
   if (!methods::is(sim_object, "SpatSimObj")) {
     stop("`sim_object` must be of class 'SpatSimObj'.")
   }
+  label_mode_missing <- missing(label_mode)
   label_mode <- match.arg(label_mode)
   p <- sim_object@CellTypes@Parameters
   counts_mat <- NULL
@@ -215,6 +223,11 @@ GenerateCellTypes <- function(sim_object, lambda = NULL, abundances = NULL,
     if (is.null(abundances)) abundances <- p$abundances
     if (is.null(abundances)) stop("`abundances` is required unless `counts` is supplied.")
     K <- length(abundances)
+  }
+  if (label_mode_missing && is.null(counts_mat) && is.numeric(abundances) &&
+      sum(abundances) >= 1 - 1e-8) {
+    label_mode <- "independent"
+    message("`abundances` sum to 1; using `label_mode = 'independent'` because exclusive mode requires a Background class.")
   }
   if (is.null(lambda)) lambda <- if (is.finite(p$lambda)) p$lambda else 25
   if (is.null(univar_strength)) {

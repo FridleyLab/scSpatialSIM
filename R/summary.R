@@ -34,19 +34,18 @@ summary.SpatSimObj <- function(object, ...){
 #' plot function for SpatSimObj
 #'
 #' @param x of class `SpatSimObj`
-#' @param ... other things to pass to the plot method for SpatSimObj including `nrow`, `ncol` for the number of rows and columns of plots,
-#' `which` pattern to plot, and `what` which currently only works with "Processes" but may be updated in the future
+#' @param ... additional arguments (currently unused; kept for S3 compatibility)
+#' @param nrow,ncol Optional number of rows and columns when plotting multiple patterns;
+#'   passed to \code{ggpubr::ggarrange}.
+#' @param which Integer index or indices of patterns to plot; defaults to all patterns.
+#' @param what Currently only \code{"Patterns"} is supported.
 #'
 #' @method plot SpatSimObj
 #' @returns basic x-y ggplot object
 #'
 #' @export
-plot.SpatSimObj <- function(x, ...){ #
-  params = as.list(substitute(list(...)))
-  if(!("ncol" %in% names(params))) params$ncol = 1
-  if(!("nrow" %in% names(params))) params$ncol = 1
-  if(!("which" %in% names(params))) params$ncol = 1
-  params$what = "Patterns"
+plot.SpatSimObj <- function(x, ..., nrow = NULL, ncol = NULL, which = NULL, what = "Patterns"){
+  if (is.null(what)) what <- "Patterns"
 
   basic_plot = function(x, p){
     x@Patterns[[p]] %>%
@@ -57,16 +56,16 @@ plot.SpatSimObj <- function(x, ...){ #
       ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5))
   }
 
-  if(params$what == "Patterns"){#
-    if(length(params$which) == 1){
-      basic_plot(x, 1)
-    } else {
-      hld = lapply(eval(params$which), function(i){
-        #print(i)
-        basic_plot(x, i)
-      })
-      ggpubr::ggarrange(plotlist = hld, ncol = params$ncol, nrow = params$nrow)
+  if (what == "Patterns"){
+    if (length(x@Patterns) == 0) stop("No patterns available to plot.")
+    if (is.null(which)) which <- seq_along(x@Patterns)
+    which <- as.integer(which)
+    if (length(which) == 0 || anyNA(which) || any(which < 1L | which > length(x@Patterns))) {
+      stop("`which` must select valid pattern indices.")
     }
+    if (length(which) == 1L) return(basic_plot(x, which))
+    hld <- lapply(which, function(i) basic_plot(x, i))
+    return(ggpubr::ggarrange(plotlist = hld, ncol = ncol, nrow = nrow))
   } else {
     cat("please be patient while method is being updated")
   }

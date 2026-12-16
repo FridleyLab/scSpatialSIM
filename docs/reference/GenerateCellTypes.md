@@ -71,9 +71,11 @@ GenerateCellTypes(
 
 - shift_mat:
 
-  K x K symmetric matrix with entries in `[-1, 1]`. Positive values
-  shift types apart (segregation), negative values indicate
-  independence, and zero means colocalization. See Details.
+  K x K symmetric matrix with entries in `[-1, 1]`. Entries below 0
+  (including -1) encode independence (correlation 0). Entries between 0
+  and 1 map to correlation `1 - 2 * shift`: 0 is strongest
+  colocalization, 0.5 is independence, and 1 is strongest segregation.
+  See Details.
 
 - cell_names:
 
@@ -159,11 +161,12 @@ GenerateCellTypes(
 - extra_shift_mat:
 
   Optional K x K symmetric matrix for an additional short/spatial-scale
-  interaction component, using the same convention as `shift_mat` (0 =
-  attraction, 0.5 = independence, 1 = segregation, -1 = independent).
-  This is an experimental multi-scale bivariate extension: a negative
-  short-range component combined with a positive large-scale component
-  allows cross-type L(r) curves that change sign with radius.
+  interaction component, using the same convention as `shift_mat`
+  (negative/-1 = independent, 0 = strongest attraction, 0.5 =
+  independence, 1 = strongest segregation). This is an experimental
+  multi-scale bivariate extension: a negative short-range component
+  combined with a positive large-scale component allows cross-type L(r)
+  curves that change sign with radius.
 
 - extra_scale:
 
@@ -201,7 +204,11 @@ type has a negative correlation with a clustered type, the clustered
 type's hotspots are excluded from that type using the `hotspot_quantile`
 threshold. Labels are assigned exclusively, with an explicit Background
 class, and the calibration step matches the requested marginal
-abundances.
+abundances. Because this hotspot-exclusion/attraction rule is not part
+of the analytic Gaussian-Cox model, theoretical L/K/pcf curves for a
+pair with one `sigma = 0` type and nonzero cross-correlation return `NA`
+in exclusive mode. In independent mode the rule is bypassed, so those
+theoretical curves are available (flat for the zero-sigma type).
 
 In plain language, `phi` controls how wide the hot and cold regions are,
 while `sigma` controls how strongly cells sort into the hot parts of

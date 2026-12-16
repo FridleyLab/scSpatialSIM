@@ -55,7 +55,15 @@
 </ul></div>
 <div class="section level3">
 <h3 id="bug-fixes-and-documentation-0-2-0">Bug fixes and documentation<a class="anchor" aria-label="anchor" href="#bug-fixes-and-documentation-0-2-0"></a></h3>
-<ul><li>Fixed edge-correction alias handling for <code>isot</code>/<code>isotropic</code>, <code>trans</code>/<code>translate</code>, <code>none</code>, and <code>best</code> in spatial statistics and parameter estimation.</li>
+<ul><li>Corrected <code>shift_mat</code> and <code>extra_shift_mat</code> documentation: negative values (including <code>-1</code>) are independence, <code>0</code> is strongest colocalization, <code>0.5</code> is independence, and <code>1</code> is strongest segregation.</li>
+<li>
+<code><a href="../reference/CalculateSpatialStats.html">CalculateSpatialStats()</a></code> now returns <code>NA</code> theoretical L/K/pcf values for exclusive-label hotspot pairs (one <code>sigma = 0</code> type with nonzero cross-shift), whose simulation rule is outside the analytic Gaussian-Cox model. Exact K/L requests now report <code>reference_used = "theoretical"</code> when the exact reference cannot be computed instead of claiming it was used.</li>
+<li>
+<code><a href="../reference/EstimateSimulationParameters.html">EstimateSimulationParameters()</a></code> now uses the requested edge correction in its returned <code>empirical_stats</code>, validates absent foreground types, normalizes fully classified abundances to sum to 1, and keeps zero-<code>sigma</code> loadings at zero. <code><a href="../reference/GenerateCellTypes.html">GenerateCellTypes()</a></code> automatically uses independent labels when the requested abundances sum to 1 and <code>label_mode</code> was not supplied.</li>
+<li>
+<code>GenerateSpatialPattern(overwrite = TRUE)</code> now clears downstream tissue, holes, cell types, and <code>Spatial Files</code>; <code><a href="../reference/UpdateSimulationWindow.html">UpdateSimulationWindow()</a></code> rejects objects that already contain generated spatial content. Default <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> on a <code>SpatSimObj</code> now works, gridded patterns respect circular windows, invalid <code>stats</code> arguments error, and <code><a href="../reference/CreateSpatialList.html">CreateSpatialList()</a></code> reports empty <code>Spatial Files</code> cleanly.</li>
+<li>Fixed <code>CreateSpatialList(multihit_action = "random")</code> for cells positive for more than two types.</li>
+<li>Fixed edge-correction alias handling for <code>isot</code>/<code>isotropic</code>, <code>trans</code>/<code>translate</code>, <code>none</code>, and <code>best</code> in spatial statistics and parameter estimation.</li>
 <li>Fixed independent-mode zero-<code>sigma</code> handling and post-label hard-core thinning.</li>
 <li>Added an online-only Vectra workflow article and a CRAN-compatible test suite.</li>
 <li>Updated copyright and maintainer metadata, and corrected <code>sf</code> usage in the cell-attributes vignette.</li>

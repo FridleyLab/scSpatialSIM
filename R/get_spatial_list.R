@@ -17,7 +17,7 @@ CreateSpatialList =  function(sim_object, single_df = FALSE, multihit_action = "
   #require(dplyr)
   if(!methods::is(sim_object, "SpatSimObj")) stop("`sim_object` must be of class 'SpatSimObj'")
 
-  if(is.null(sim_object@`Spatial Files`)){
+  if(length(sim_object@`Spatial Files`) == 0){
     stop("There are no 'Spatial Files' associated with this 'SpatSimObj'")
   }
 

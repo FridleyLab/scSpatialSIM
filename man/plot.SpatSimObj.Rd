@@ -4,13 +4,19 @@
 \alias{plot.SpatSimObj}
 \title{plot function for SpatSimObj}
 \usage{
-\method{plot}{SpatSimObj}(x, ...)
+\method{plot}{SpatSimObj}(x, ..., nrow = NULL, ncol = NULL, which = NULL, what = "Patterns")
 }
 \arguments{
 \item{x}{of class \code{SpatSimObj}}
 
-\item{...}{other things to pass to the plot method for SpatSimObj including \code{nrow}, \code{ncol} for the number of rows and columns of plots,
-\code{which} pattern to plot, and \code{what} which currently only works with "Processes" but may be updated in the future}
+\item{...}{additional arguments (currently unused; kept for S3 compatibility)}
+
+\item{nrow, ncol}{Optional number of rows and columns when plotting multiple patterns;
+passed to \code{ggpubr::ggarrange}.}
+
+\item{which}{Integer index or indices of patterns to plot; defaults to all patterns.}
+
+\item{what}{Currently only \code{"Patterns"} is supported.}
 }
 \value{
 basic x-y ggplot object

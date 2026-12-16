@@ -288,7 +288,14 @@ theoretical_pcf <- function(r, sigma_i, sigma_j, phi_i, phi_j, rho_ij) {
 #'   \code{"best"} are supported.
 #' @param win Optional \code{owin} window when \code{data} is a data.frame.
 #' @param params Optional parameter list with \code{cell_names},
-#'   \code{univar_strength}, \code{cluster_scale}, and \code{R}.
+#'   \code{univar_strength}, \code{cluster_scale}, and \code{R}. May also contain
+#'   \code{extra_factors} or legacy \code{extra_shift_mat}/\code{extra_scale},
+#'   and \code{label_mode} (default \code{"exclusive"}; use
+#'   \code{"independent"} to compute targets for independent-label simulations).
+#'   For exclusive-label hotspot pairs (one \code{sigma = 0} type and one
+#'   clustered type with nonzero cross-correlation), the analytic Gaussian-Cox
+#'   target does not apply and theoretical L/K/pcf values are returned as
+#'   \code{NA}.
 #' @param reference Null reference for the degree-of-clustering contrast:
 #'   \code{"theoretical"} (default) uses homogeneous-CSR values
 #'   (\eqn{\pi r^2} for K, \eqn{r} for L, and the theoretical/empirical G CSR
@@ -319,7 +326,9 @@ theoretical_pcf <- function(r, sigma_i, sigma_j, phi_i, phi_j, rho_ij) {
 #'   defined for the raw nearest-neighbour estimator; it covers both univariate
 #'   G and disjoint-label bivariate Gcross. Exact references are not
 #'   implemented for \code{pcf}; requesting one issues a warning and uses the
-#'   theoretical reference instead.
+#'   theoretical reference instead. Exact K/L references also fall back to the
+#'   theoretical reference when they cannot be computed for a pair (for example,
+#'   with too few points); \code{reference_used} reports the fallback.
 #'
 #' @references
 #' Wrobel J, Song H. A robust, scalable K-statistic for quantifying immune cell
@@ -337,6 +346,11 @@ CalculateSpatialStats <- function(data, stats = c("K", "G"), cell_names = NULL,
                                   win = NULL, params = NULL,
                                   reference = c("theoretical", "exact")) {
   reference <- match.arg(reference)
+  allowed_stats <- c("K", "G", "L", "pcf")
+  stats <- unique(as.character(stats))
+  if (length(stats) == 0L || any(!stats %in% allowed_stats)) {
+    stop("`stats` must be a non-empty subset of: ", paste(allowed_stats, collapse = ", "))
+  }
   if (is.list(data) && !inherits(data, "ppp") && !is.data.frame(data)) {
     out <- lapply(seq_along(data), function(i) {
       res <- CalculateSpatialStats(data[[i]], stats = stats, cell_names = cell_names,
@@ -372,6 +386,7 @@ CalculateSpatialStats <- function(data, stats = c("K", "G"), cell_names = NULL,
         idx <- Kdf$pair == pr
         ii <- match(Kdf$type_i[idx][1], params$cell_names)
         jj <- match(Kdf$type_j[idx][1], params$cell_names)
+        if (.params_hotspot_theory_unavailable(params, ii, jj)) next
         if (!is.null(params$extra_factors) && length(params$extra_factors) > 0) {
           Lr <- theoretical_L_minus_r_factors(Kdf$r[idx], params$univar_strength,
             params$cluster_scale, params$R, params$extra_factors, ii, jj)
@@ -390,8 +405,14 @@ CalculateSpatialStats <- function(data, stats = c("K", "G"), cell_names = NULL,
     Kdf$csr_theoretical <- pi * Kdf$r^2
     Kdf$csr_exact <- Kdf$K_reference_exact
     Kdf$reference <- reference
-    Kdf$reference_used <- if (reference == "exact") "exact" else "theoretical"
-    Kdf$csr <- if (reference == "exact") Kdf$csr_exact else Kdf$csr_theoretical
+    if (reference == "exact") {
+      use_exact <- is.finite(Kdf$csr_exact)
+      Kdf$reference_used <- ifelse(use_exact, "exact", "theoretical")
+      Kdf$csr <- ifelse(use_exact, Kdf$csr_exact, Kdf$csr_theoretical)
+    } else {
+      Kdf$reference_used <- "theoretical"
+      Kdf$csr <- Kdf$csr_theoretical
+    }
     Kdf$clustering <- Kdf$value - Kdf$csr
     out[[length(out) + 1]] <- Kdf[, c("stat", "r", "value", "theoretical", "csr", "clustering", "diff", "type_i", "type_j", "pair", "kind", "reference", "reference_used", "csr_theoretical", "csr_exact")]
   }
@@ -427,6 +448,7 @@ CalculateSpatialStats <- function(data, stats = c("K", "G"), cell_names = NULL,
         idx <- Ldf$pair == pr
         ii <- match(Ldf$type_i[idx][1], params$cell_names)
         jj <- match(Ldf$type_j[idx][1], params$cell_names)
+        if (.params_hotspot_theory_unavailable(params, ii, jj)) next
         if (!is.null(params$extra_factors) && length(params$extra_factors) > 0) {
           Ldf$theoretical[idx] <- theoretical_L_minus_r_factors(Ldf$r[idx],
             params$univar_strength, params$cluster_scale, params$R,
@@ -444,8 +466,14 @@ CalculateSpatialStats <- function(data, stats = c("K", "G"), cell_names = NULL,
     Ldf$csr_theoretical <- Ldf$r
     Ldf$csr_exact <- Ldf$L_reference_exact
     Ldf$reference <- reference
-    Ldf$reference_used <- if (reference == "exact") "exact" else "theoretical"
-    Ldf$csr <- if (reference == "exact") Ldf$csr_exact else Ldf$csr_theoretical
+    if (reference == "exact") {
+      use_exact <- is.finite(Ldf$csr_exact)
+      Ldf$reference_used <- ifelse(use_exact, "exact", "theoretical")
+      Ldf$csr <- ifelse(use_exact, Ldf$csr_exact, Ldf$csr_theoretical)
+    } else {
+      Ldf$reference_used <- "theoretical"
+      Ldf$csr <- Ldf$csr_theoretical
+    }
     Ldf$clustering <- Ldf$value - Ldf$csr
     out[[length(out) + 1]] <- Ldf[, c("stat", "r", "value", "theoretical", "csr", "clustering", "diff", "type_i", "type_j", "pair", "kind", "reference", "reference_used", "csr_theoretical", "csr_exact")]
   }
@@ -462,6 +490,7 @@ CalculateSpatialStats <- function(data, stats = c("K", "G"), cell_names = NULL,
         idx <- pdf$pair == pr
         ii <- match(pdf$type_i[idx][1], params$cell_names)
         jj <- match(pdf$type_j[idx][1], params$cell_names)
+        if (.params_hotspot_theory_unavailable(params, ii, jj)) next
         if (!is.null(params$extra_factors) && length(params$extra_factors) > 0) {
           pdf$theoretical[idx] <- theoretical_pcf_factors(pdf$r[idx],
             params$univar_strength, params$cluster_scale, params$R,
@@ -534,7 +563,11 @@ CalculateL <- function(data, ...) CalculateSpatialStats(data, stats = "L", ...)
 #'   correlation matrix \code{R} fixed at the base-model estimate. The selected
 #'   \code{stat} is fitted across all unique univariate and bivariate curves,
 #'   each normalized by its observed RMS. Scales are not automatically chosen
-#'   and duplicate scales are not allowed.
+#'   and duplicate scales are not allowed. Loadings for types estimated with
+#'   \code{sigma = 0} are held at zero, and exclusive-label hotspot pairs
+#'   (one flat type and one clustered type with nonzero base correlation) are
+#'   excluded from the loading fit because they have no analytic
+#'   Gaussian-Cox target.
 #' @param extra_loading_bounds Length-2 finite numeric vector giving the lower
 #'   and upper bounds for each estimated loading. Defaults to \code{c(-2.5, 2.5)}.
 #'
@@ -545,7 +578,10 @@ CalculateL <- function(data, ...) CalculateSpatialStats(data, stats = "L", ...)
 #'   (observed minimum nearest-neighbour distance among all cells, or \code{NA}
 #'   when fewer than two cells are present), empirical statistics, and the
 #'   method used. \code{min_dist} is returned for the user to apply explicitly
-#'   to \code{GenerateCellTypes()}; it is not applied automatically.
+#'   to \code{GenerateCellTypes()}; it is not applied automatically. In
+#'   \code{empirical_stats}, theoretical L/K/pcf values are \code{NA} for
+#'   exclusive-label hotspot pairs, whose target is not represented by the
+#'   analytic Gaussian-Cox curves.
 #'
 #' @export
 EstimateSimulationParameters <- function(data, foreground_types = NULL,
@@ -576,10 +612,14 @@ EstimateSimulationParameters <- function(data, foreground_types = NULL,
   } else {
     NA_real_
   }
-  all_marks <- levels(spatstat.geom::marks(pp))
+  all_marks <- unique(as.character(spatstat.geom::marks(pp)))
   if (is.null(foreground_types)) foreground_types <- setdiff(all_marks, background_label)
   K <- length(foreground_types)
   if (K < 1) stop("No foreground cell types found.")
+  absent <- setdiff(foreground_types, all_marks)
+  if (length(absent) > 0) {
+    stop("Foreground type(s) not present in the data: ", paste(absent, collapse = ", "))
+  }
   area_w <- spatstat.geom::area.owin(win)
   lambda_hat <- spatstat.geom::npoints(pp) / area_w
   abund_hat <- vapply(foreground_types, function(ct) mean(spatstat.geom::marks(pp) == ct), numeric(1))
@@ -700,15 +740,20 @@ EstimateSimulationParameters <- function(data, foreground_types = NULL,
     cell_names = foreground_types,
     univar_strength = sigma_hat,
     cluster_scale = phi_hat,
-    R = R_hat
+    R = R_hat,
+    label_mode = "exclusive"
   )
   if (!is.null(extra_factors_hat)) params$extra_factors <- extra_factors_hat
   stats_df <- CalculateSpatialStats(pp, stats = stat, cell_names = foreground_types,
-                                    r_max = r_max, n_r = n_r, params = params)
+                                    r_max = r_max, n_r = n_r, params = params,
+                                    correction_L = correction, correction_K = correction,
+                                    correction_pcf = correction)
+  abund_out <- round(abund_hat, 4)
+  if (abs(sum(abund_hat) - 1) < 1e-8) abund_out <- abund_out / sum(abund_out)
   list(
     win = win,
     lambda = signif(lambda_hat, 4),
-    abundances = round(abund_hat, 4),
+    abundances = abund_out,
     univar_strength = round(sigma_hat, 3),
     cluster_scale = round(phi_hat, 3),
     shift_mat = shift_hat,

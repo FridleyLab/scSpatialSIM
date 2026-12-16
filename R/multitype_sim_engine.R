@@ -310,6 +310,31 @@ thin_hardcore_r <- function(x, y, min_dist) {
   out
 }
 
+# Determine whether a fitted/parameter pair uses the exclusive-label hotspot
+# rule that lies outside the analytic Gaussian-Cox target. When one type has
+# sigma = 0 and the other is clustered with non-negligible cross-correlation,
+# the simulator uses hotspot exclusion/attraction; the analytic target is not
+# available and callers must mark it NA instead of reporting a flat curve.
+.params_hotspot_theory_unavailable <- function(params, i, j) {
+  if (i == j || is.null(params)) return(FALSE)
+  if (identical(params$label_mode, "independent")) return(FALSE)
+  sigma <- params$univar_strength
+  if (is.null(sigma) || length(sigma) < max(i, j)) return(FALSE)
+  if (is.na(sigma[i]) || is.na(sigma[j]) ||
+      !xor(sigma[i] > 0, sigma[j] > 0)) return(FALSE)
+  R <- params$R
+  if (is.null(R) || !is.matrix(R) || nrow(R) < max(i, j) || ncol(R) < max(i, j)) return(FALSE)
+  cross <- R
+  if (!is.null(params$extra_factors) && length(params$extra_factors) > 0 &&
+      !is.null(params$cluster_scale) && length(params$cluster_scale) >= length(sigma)) {
+    cross <- tryCatch(
+      .extra_factor_cor_zero(params$cluster_scale, R, params$extra_factors),
+      error = function(e) R
+    )
+  }
+  is.finite(cross[i, j]) && abs(cross[i, j]) > 1e-6
+}
+
 # Add multi-scale latent Gaussian fields from canonical extra_factors. Each
 # factor contributes a covariance matrix at its own Gaussian scale. Fields are
 # added on the raw standardized-GRF scale; the caller divides all fields by the
@@ -453,7 +478,7 @@ simulate_multitype_cells <- function(
     abundances = c(0.10, 0.05, 0.01),       # target marginal proportions (sum < 1)
     univar_strength = c(1.2, 0.0, 0.0),     # sigma_k >= 0 (0 = no univ clustering)
     cluster_scale = 0.65,                   # scalar or length-K vector phi_k
-    shift_mat = NULL,                       # K x K symmetric: [0,1] or -1 (indep)
+    shift_mat = NULL,                       # K x K symmetric in [-1,1]; <0 indep, 0..1 R=1-2s
     cell_names = NULL,                      # optional character names
     base_pts = NULL,                        # optional real coordinates data.frame(x, y)
     gridded = FALSE,                        # optional gridded layout (e.g., Visium)
@@ -481,10 +506,10 @@ simulate_multitype_cells <- function(
 
   K <- length(abundances)
   if (K < 1) stop("`abundances` must contain at least one cell type.")
-  if (any(!is.finite(abundances)) || any(abundances <= 0) || sum(abundances) > 1) {
+  if (any(!is.finite(abundances)) || any(abundances <= 0) || sum(abundances) > 1 + 1e-8) {
     stop("Each abundance must be > 0 and sum(abundances) must be <= 1.")
   }
-  if (sum(abundances) >= 1 && label_mode == "exclusive" && is.null(label_counts)) {
+  if (sum(abundances) >= 1 - 1e-8 && label_mode == "exclusive" && is.null(label_counts)) {
     stop("In exclusive mode sum(abundances) must be < 1 unless `label_counts` is supplied (no background).")
   }
   if (length(univar_strength) == 1) univar_strength <- rep(univar_strength, K)

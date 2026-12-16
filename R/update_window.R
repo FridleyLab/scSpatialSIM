@@ -27,6 +27,15 @@ UpdateSimulationWindow = function(sim_object, window = NULL){
   if(!methods::is(sim_object, "SpatSimObj")) stop("`sim_list` must be of class 'SpatSimObj'")
   if(is.null(window)) stop("In order to update the simulation window, window must not be null")
   if(!methods::is(window, "owin")) stop("`window` must be of class 'owin'")
+  has_downstream <- length(sim_object@Patterns) > 0 ||
+    length(sim_object@`Spatial Files`) > 0 ||
+    length(sim_object@Tissue@`Simulated Kernels`) > 0 ||
+    length(sim_object@Holes@`Simulated Kernels`) > 0 ||
+    length(sim_object@CellTypes@`Probability Grids`) > 0 ||
+    length(sim_object@CellTypes@Diagnostics) > 0
+  if (has_downstream) {
+    stop("Cannot update the window after patterns, tissue, holes, or cell types have been generated; create a new object instead.")
+  }
   sim_object@Window = window
   return(sim_object)
 }

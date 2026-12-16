@@ -58,7 +58,14 @@ passed to \code{spatstat.explore}. Aliases such as \code{"isot"} and
 \item{win}{Optional \code{owin} window when \code{data} is a data.frame.}
 
 \item{params}{Optional parameter list with \code{cell_names},
-\code{univar_strength}, \code{cluster_scale}, and \code{R}.}
+\code{univar_strength}, \code{cluster_scale}, and \code{R}. May also contain
+\code{extra_factors} or legacy \code{extra_shift_mat}/\code{extra_scale},
+and \code{label_mode} (default \code{"exclusive"}; use
+\code{"independent"} to compute targets for independent-label simulations).
+For exclusive-label hotspot pairs (one \code{sigma = 0} type and one
+clustered type with nonzero cross-correlation), the analytic Gaussian-Cox
+target does not apply and theoretical L/K/pcf values are returned as
+\code{NA}.}
 
 \item{reference}{Null reference for the degree-of-clustering contrast:
 \code{"theoretical"} (default) uses homogeneous-CSR values
@@ -99,7 +106,9 @@ correction as the pair-specific statistic. Exact G currently requires
 defined for the raw nearest-neighbour estimator; it covers both univariate
 G and disjoint-label bivariate Gcross. Exact references are not
 implemented for \code{pcf}; requesting one issues a warning and uses the
-theoretical reference instead.
+theoretical reference instead. Exact K/L references also fall back to the
+theoretical reference when they cannot be computed for a pair (for example,
+with too few points); \code{reference_used} reports the fallback.
 }
 \references{
 Wrobel J, Song H. A robust, scalable K-statistic for quantifying immune cell

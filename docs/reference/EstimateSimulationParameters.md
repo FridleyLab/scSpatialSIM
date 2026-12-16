@@ -83,7 +83,10 @@ EstimateSimulationParameters(
   at the base-model estimate. The selected `stat` is fitted across all
   unique univariate and bivariate curves, each normalized by its
   observed RMS. Scales are not automatically chosen and duplicate scales
-  are not allowed.
+  are not allowed. Loadings for types estimated with `sigma = 0` are
+  held at zero, and exclusive-label hotspot pairs (one flat type and one
+  clustered type with nonzero base correlation) are excluded from the
+  loading fit because they have no analytic Gaussian-Cox target.
 
 - extra_loading_bounds:
 
@@ -100,4 +103,6 @@ all cells, or `NA` when fewer than two cells are present), empirical
 statistics, and the method used. `min_dist` is returned for the user to
 apply explicitly to
 [`GenerateCellTypes()`](https://fridleylab.github.io/scSpatialSIM/reference/GenerateCellTypes.md);
-it is not applied automatically.
+it is not applied automatically. In `empirical_stats`, theoretical
+L/K/pcf values are `NA` for exclusive-label hotspot pairs, whose target
+is not represented by the analytic Gaussian-Cox curves.

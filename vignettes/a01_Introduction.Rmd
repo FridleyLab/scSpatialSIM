@@ -33,7 +33,7 @@ The M-LGCP produces a continuous intensity surface for each cell type from corre
 
 The process of simulating cell type data was streamlined in a similar way to what one thinks of when thinking of real data. First, an S4 `SpatSimObj` object is initialized with all the slots that are needed to proceed through the whole simulation process. Slots inside hold the simulation window, tissue and hole kernels, multitype parameters, and the tabular spatial files. With the `CreateSimulationObject()` ready, the base point patterns can be simulated (these act as a 'master' for the next parts). The point pattern has places for cells but no identity yet. We then create tissue regions (tissue 1 and tissue 2, interpretable as tumor and stroma) and optionally holes. Finally, cell phenotypes are assigned by the multitype engine. If parameters are changed from the initialized values, they are stored in the object for later inspection.
 
-Spatial statistics are usually interested in the amount of clustering points with a single mark type have. For example, it has been shown that [high abundance but low clustering of cytotoxic T cells is associated with better overall survival than missing cytotoxic T cells in high grade serous ovarian cancer tumors](https://doi.org/10.1371/journal.pcbi.1009900). There are also instances that colocalization of 2 different cell types might be of interest such as T cell and B cells in tumors. With `{scSpatialSIM}`, the multitype engine supports both univariate clustering and pairwise colocalization/segregation. Univariate clustering is controlled by `univar_strength` (0 = no clustering) and `cluster_scale`; pairwise relationships are controlled by `shift_mat`, where 0 means colocalization, 1 means segregation, and -1 means independence.
+Spatial statistics are usually interested in the amount of clustering points with a single mark type have. For example, it has been shown that [high abundance but low clustering of cytotoxic T cells is associated with better overall survival than missing cytotoxic T cells in high grade serous ovarian cancer tumors](https://doi.org/10.1371/journal.pcbi.1009900). There are also instances that colocalization of 2 different cell types might be of interest such as T cell and B cells in tumors. With `{scSpatialSIM}`, the multitype engine supports both univariate clustering and pairwise colocalization/segregation. Univariate clustering is controlled by `univar_strength` (0 = no clustering) and `cluster_scale`; pairwise relationships are controlled by `shift_mat`, where values below 0 (including -1) mean independence, 0 means strongest colocalization, 0.5 means independence, and 1 means strongest segregation.
 
 ### Univariate Simulation
 
@@ -152,7 +152,7 @@ bivariate_sim = CreateSimulationObject(sims = 5, cell_types = 2) %>%
   GenerateTissue(density_heatmap = T, step_size = 0.1, cores = 1)
 ```
 
-As previously mentioned, `shift_mat` values of 0 request colocalization, 1 requests segregation, and -1 indicates independence. Here we use 0 for colocalization:
+As previously mentioned, `shift_mat` values below 0 (including -1) indicate independence, 0 requests strongest colocalization, 0.5 is independence, and 1 requests strongest segregation. Here we use 0 for strongest colocalization:
 
 ```{r, fig.height=6, fig.width=10}
 bivariate_sim_tmp = GenerateCellTypes(bivariate_sim,

@@ -81,8 +81,9 @@ interest such as T cell and B cells in tumors. With
 multitype engine supports both univariate clustering and pairwise
 colocalization/segregation. Univariate clustering is controlled by
 `univar_strength` (0 = no clustering) and `cluster_scale`; pairwise
-relationships are controlled by `shift_mat`, where 0 means
-colocalization, 1 means segregation, and -1 means independence.
+relationships are controlled by `shift_mat`, where values below 0
+(including -1) mean independence, 0 means strongest colocalization, 0.5
+means independence, and 1 means strongest segregation.
 
 ### Univariate Simulation
 
@@ -408,9 +409,10 @@ bivariate_sim = CreateSimulationObject(sims = 5, cell_types = 2) %>%
 #> Computing tissue probability
 ```
 
-As previously mentioned, `shift_mat` values of 0 request colocalization,
-1 requests segregation, and -1 indicates independence. Here we use 0 for
-colocalization:
+As previously mentioned, `shift_mat` values below 0 (including -1)
+indicate independence, 0 requests strongest colocalization, 0.5 is
+independence, and 1 requests strongest segregation. Here we use 0 for
+strongest colocalization:
 
 ``` r
 

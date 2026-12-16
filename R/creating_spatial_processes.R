@@ -28,7 +28,13 @@ GenerateSpatialPattern = function(sim_object, lambda = 25, ..., overwrite = FALS
   if(!methods::is(sim_object, "SpatSimObj")) stop("`sim_object` must be of class 'SpatSimObj'")
   if(is.null(lambda)) stop("Need an intensity in order to simulate points")
   if(!is.empty(sim_object, "Patterns") & overwrite == FALSE) stop("Already have point patterns and `overwrite == FALSE`")
-  if(!is.empty(sim_object, "Patterns") & overwrite == TRUE) message("Overwriting existing point patterns")
+  if(!is.empty(sim_object, "Patterns") & overwrite == TRUE) {
+    message("Overwriting existing point patterns and clearing downstream tissue, holes, cell types, and Spatial Files")
+    sim_object@`Spatial Files` <- list()
+    sim_object@Tissue <- methods::new("Tissue1/Tissue2")
+    sim_object@Holes <- methods::new("Holes")
+    sim_object@CellTypes <- methods::new("CellTypes")
+  }
 
 
   window = sim_object@Window
@@ -64,7 +70,10 @@ GenerateSpatialPattern = function(sim_object, lambda = 25, ..., overwrite = FALS
     spatial_dfs = lapply(seq(sims), function(hld){
       sp_df = data.frame(x = new_raw_df$x + min(window$xrange),
                          y = new_raw_df$y + min(window$yrange))
-      return(sp_df)
+      # For non-rectangular windows (e.g. circular TMA cores), keep only grid
+      # locations inside the window.
+      keep <- spatstat.geom::inside.owin(sp_df$x, sp_df$y, window)
+      return(sp_df[keep, , drop = FALSE])
     })
   } else {
     spatial_dfs = lapply(seq(sims), function(hld){

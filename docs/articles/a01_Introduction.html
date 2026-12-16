@@ -154,8 +154,9 @@ supports both univariate clustering and pairwise
 colocalization/segregation. Univariate clustering is controlled by
 <code>univar_strength</code> (0 = no clustering) and
 <code>cluster_scale</code>; pairwise relationships are controlled by
-<code>shift_mat</code>, where 0 means colocalization, 1 means
-segregation, and -1 means independence.</p>
+<code>shift_mat</code>, where values below 0 (including -1) mean
+independence, 0 means strongest colocalization, 0.5 means independence,
+and 1 means strongest segregation.</p>
 <div class="section level3">
 <h3 id="univariate-simulation">Univariate Simulation<a class="anchor" aria-label="anchor" href="#univariate-simulation"></a>
 </h3>
@@ -423,9 +424,10 @@ from one function to the next.</p>
 <span><span class="co">#&gt; No `window` specified - defaulting to x (0, 10); y (0, 10)</span></span>
 <span><span class="co">#&gt; Computing density heatmap</span></span>
 <span><span class="co">#&gt; Computing tissue probability</span></span></code></pre></div>
-<p>As previously mentioned, <code>shift_mat</code> values of 0 request
-colocalization, 1 requests segregation, and -1 indicates independence.
-Here we use 0 for colocalization:</p>
+<p>As previously mentioned, <code>shift_mat</code> values below 0
+(including -1) indicate independence, 0 requests strongest
+colocalization, 0.5 is independence, and 1 requests strongest
+segregation. Here we use 0 for strongest colocalization:</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bivariate_sim_tmp</span> <span class="op">=</span> <span class="fu"><a href="../reference/GenerateCellTypes.html">GenerateCellTypes</a></span><span class="op">(</span><span class="va">bivariate_sim</span>,</span>
 <span>                                             abundances <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.15</span>, <span class="fl">0.05</span><span class="op">)</span>,</span>

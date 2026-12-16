@@ -133,7 +133,14 @@ passed to <code>spatstat.explore</code>. Aliases such as <code>"isot"</code> and
 
 <dt id="arg-params">params<a class="anchor" aria-label="anchor" href="#arg-params"></a></dt>
 <dd><p>Optional parameter list with <code>cell_names</code>,
-<code>univar_strength</code>, <code>cluster_scale</code>, and <code>R</code>.</p></dd>
+<code>univar_strength</code>, <code>cluster_scale</code>, and <code>R</code>. May also contain
+<code>extra_factors</code> or legacy <code>extra_shift_mat</code>/<code>extra_scale</code>,
+and <code>label_mode</code> (default <code>"exclusive"</code>; use
+<code>"independent"</code> to compute targets for independent-label simulations).
+For exclusive-label hotspot pairs (one <code>sigma = 0</code> type and one
+clustered type with nonzero cross-correlation), the analytic Gaussian-Cox
+target does not apply and theoretical L/K/pcf values are returned as
+<code>NA</code>.</p></dd>
 
 
 <dt id="arg-reference">reference<a class="anchor" aria-label="anchor" href="#arg-reference"></a></dt>
@@ -175,7 +182,9 @@ correction as the pair-specific statistic. Exact G currently requires
 defined for the raw nearest-neighbour estimator; it covers both univariate
 G and disjoint-label bivariate Gcross. Exact references are not
 implemented for <code>pcf</code>; requesting one issues a warning and uses the
-theoretical reference instead.</p>
+theoretical reference instead. Exact K/L references also fall back to the
+theoretical reference when they cannot be computed for a pair (for example,
+with too few points); <code>reference_used</code> reports the fallback.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

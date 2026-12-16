@@ -6,7 +6,7 @@ plot function for SpatSimObj
 
 ``` r
 # S3 method for class 'SpatSimObj'
-plot(x, ...)
+plot(x, ..., nrow = NULL, ncol = NULL, which = NULL, what = "Patterns")
 ```
 
 ## Arguments
@@ -17,10 +17,22 @@ plot(x, ...)
 
 - ...:
 
-  other things to pass to the plot method for SpatSimObj including
-  `nrow`, `ncol` for the number of rows and columns of plots, `which`
-  pattern to plot, and `what` which currently only works with
-  "Processes" but may be updated in the future
+  additional arguments (currently unused; kept for S3 compatibility)
+
+- nrow, ncol:
+
+  Optional number of rows and columns when plotting multiple patterns;
+  passed to
+  [`ggpubr::ggarrange`](https://rpkgs.datanovia.com/ggpubr/reference/ggarrange.html).
+
+- which:
+
+  Integer index or indices of patterns to plot; defaults to all
+  patterns.
+
+- what:
+
+  Currently only `"Patterns"` is supported.
 
 ## Value
 

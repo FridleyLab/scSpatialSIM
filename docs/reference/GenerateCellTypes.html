@@ -124,8 +124,10 @@ to the standard deviation of the old Gaussian kernels.</p></dd>
 
 <dt id="arg-shift-mat">shift_mat<a class="anchor" aria-label="anchor" href="#arg-shift-mat"></a></dt>
 <dd><p>K x K symmetric matrix with entries in <code>[-1, 1]</code>.
-Positive values shift types apart (segregation), negative values indicate
-independence, and zero means colocalization. See Details.</p></dd>
+Entries below 0 (including -1) encode independence (correlation 0). Entries
+between 0 and 1 map to correlation <code>1 - 2 * shift</code>: 0 is strongest
+colocalization, 0.5 is independence, and 1 is strongest segregation. See
+Details.</p></dd>
 
 
 <dt id="arg-cell-names">cell_names<a class="anchor" aria-label="anchor" href="#arg-cell-names"></a></dt>
@@ -210,8 +212,9 @@ Gaussian-Cox analytic L/K curves do not include hard-core inhibition.</p></dd>
 <dt id="arg-extra-shift-mat">extra_shift_mat<a class="anchor" aria-label="anchor" href="#arg-extra-shift-mat"></a></dt>
 <dd><p>Optional K x K symmetric matrix for an additional
 short/spatial-scale interaction component, using the same convention as
-<code>shift_mat</code> (0 = attraction, 0.5 = independence, 1 = segregation,
--1 = independent). This is an experimental multi-scale bivariate extension:
+<code>shift_mat</code> (negative/-1 = independent, 0 = strongest attraction,
+0.5 = independence, 1 = strongest segregation). This is an experimental
+multi-scale bivariate extension:
 a negative short-range component combined with a positive large-scale
 component allows cross-type L(r) curves that change sign with radius.</p></dd>
 
@@ -253,7 +256,11 @@ non-clustered type has a negative correlation with a clustered type, the
 clustered type's hotspots are excluded from that type using the
 <code>hotspot_quantile</code> threshold. Labels are assigned exclusively, with an
 explicit Background class, and the calibration step matches the requested
-marginal abundances.</p>
+marginal abundances. Because this hotspot-exclusion/attraction rule is not
+part of the analytic Gaussian-Cox model, theoretical L/K/pcf curves for a
+pair with one <code>sigma = 0</code> type and nonzero cross-correlation return
+<code>NA</code> in exclusive mode. In independent mode the rule is bypassed, so
+those theoretical curves are available (flat for the zero-sigma type).</p>
 <p>In plain language, <code>phi</code> controls how wide the hot and cold regions
 are, while <code>sigma</code> controls how strongly cells sort into the hot parts
 of that terrain. With the target abundance held fixed, increasing

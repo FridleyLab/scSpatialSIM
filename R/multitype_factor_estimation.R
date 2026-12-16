@@ -52,6 +52,10 @@
     for (j in i:K) {
       ti <- foreground_types[i]
       tj <- foreground_types[j]
+      # Exclusive-label hotspot pairs (one clustered, one flat type) have no
+      # analytic Gaussian-Cox target; do not fit loadings against a flat proxy.
+      if (i != j && xor(sigma_start[i] > 0, sigma_start[j] > 0) &&
+          is.finite(R[i, j]) && abs(R[i, j]) > 1e-6) next
       d <- obs[obs$type_i == ti & obs$type_j == tj, , drop = FALSE]
       if (nrow(d) == 0L) next
       y <- d$clustering
@@ -97,8 +101,13 @@
 
   phi_lo <- W_min * 0.01
   phi_hi <- W_min * 0.25
-  lower <- c(rep(0, K), rep(phi_lo, K), rep(loading_bounds[1], S * K))
-  upper <- c(rep(4, K), rep(phi_hi, K), rep(loading_bounds[2], S * K))
+  active <- sigma_start > 0
+  active_mat <- matrix(rep(active, S), nrow = K, ncol = S)
+  active_vec <- as.vector(active_mat)
+  load_lower <- ifelse(active_vec, loading_bounds[1], 0)
+  load_upper <- ifelse(active_vec, loading_bounds[2], 0)
+  lower <- c(rep(0, K), rep(phi_lo, K), load_lower)
+  upper <- c(rep(4, K), rep(phi_hi, K), load_upper)
 
   base_par <- c(
     pmin(pmax(sigma_start, 0), 4),
@@ -114,6 +123,7 @@
 
   best <- NULL
   for (st in starts) {
+    st <- st * active_mat
     fit <- tryCatch(
       stats::optim(
         par = c(base_par, as.vector(st)),

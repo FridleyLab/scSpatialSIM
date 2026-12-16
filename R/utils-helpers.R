@@ -131,7 +131,7 @@ multihit_random = function(df, assignment_cols){
       #get how many are 1
       pos = r == 1
       #randomly select from number of positives
-      nval = sample(c(1, rep(0, sum(pos) - 1)), 2, replace = F)
+      nval = sample(c(1, rep(0, sum(pos) - 1)))
       #replace positives with only one being positive
       #should avoid assigning positive ot a cell that was originally negative
       r[pos] = nval
@@ -145,5 +145,5 @@ multihit_random = function(df, assignment_cols){
 #drop cells that are multi-hits
 multihit_drop = function(df, assignment_cols){
   #filter all cells with more than 1 cell type assignment
-  df[!rowSums(df[,assignment_cols])>1,]
+  df[rowSums(df[,assignment_cols]) <= 1, , drop = FALSE]
 }

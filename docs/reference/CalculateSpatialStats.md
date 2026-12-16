@@ -81,7 +81,13 @@ CalculateL(data, ...)
 - params:
 
   Optional parameter list with `cell_names`, `univar_strength`,
-  `cluster_scale`, and `R`.
+  `cluster_scale`, and `R`. May also contain `extra_factors` or legacy
+  `extra_shift_mat`/`extra_scale`, and `label_mode` (default
+  `"exclusive"`; use `"independent"` to compute targets for
+  independent-label simulations). For exclusive-label hotspot pairs (one
+  `sigma = 0` type and one clustered type with nonzero
+  cross-correlation), the analytic Gaussian-Cox target does not apply
+  and theoretical L/K/pcf values are returned as `NA`.
 
 - reference:
 
@@ -120,7 +126,9 @@ as the pair-specific statistic. Exact G currently requires
 defined for the raw nearest-neighbour estimator; it covers both
 univariate G and disjoint-label bivariate Gcross. Exact references are
 not implemented for `pcf`; requesting one issues a warning and uses the
-theoretical reference instead.
+theoretical reference instead. Exact K/L references also fall back to
+the theoretical reference when they cannot be computed for a pair (for
+example, with too few points); `reference_used` reports the fallback.
 
 ## References
 

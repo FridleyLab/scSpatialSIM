@@ -53,8 +53,10 @@ give broader, smoother patches. It is isotropic and is the closest analogue
 to the standard deviation of the old Gaussian kernels.}
 
 \item{shift_mat}{K x K symmetric matrix with entries in \code{[-1, 1]}.
-Positive values shift types apart (segregation), negative values indicate
-independence, and zero means colocalization. See Details.}
+Entries below 0 (including -1) encode independence (correlation 0). Entries
+between 0 and 1 map to correlation \code{1 - 2 * shift}: 0 is strongest
+colocalization, 0.5 is independence, and 1 is strongest segregation. See
+Details.}
 
 \item{cell_names}{Character vector of K unique cell-type names. Cannot include
 \code{"Background"}.}
@@ -111,8 +113,9 @@ Gaussian-Cox analytic L/K curves do not include hard-core inhibition.}
 
 \item{extra_shift_mat}{Optional K x K symmetric matrix for an additional
 short/spatial-scale interaction component, using the same convention as
-\code{shift_mat} (0 = attraction, 0.5 = independence, 1 = segregation,
--1 = independent). This is an experimental multi-scale bivariate extension:
+\code{shift_mat} (negative/-1 = independent, 0 = strongest attraction,
+0.5 = independence, 1 = strongest segregation). This is an experimental
+multi-scale bivariate extension:
 a negative short-range component combined with a positive large-scale
 component allows cross-type L(r) curves that change sign with radius.}
 
@@ -154,7 +157,11 @@ non-clustered type has a negative correlation with a clustered type, the
 clustered type's hotspots are excluded from that type using the
 \code{hotspot_quantile} threshold. Labels are assigned exclusively, with an
 explicit Background class, and the calibration step matches the requested
-marginal abundances.
+marginal abundances. Because this hotspot-exclusion/attraction rule is not
+part of the analytic Gaussian-Cox model, theoretical L/K/pcf curves for a
+pair with one \code{sigma = 0} type and nonzero cross-correlation return
+\code{NA} in exclusive mode. In independent mode the rule is bypassed, so
+those theoretical curves are available (flat for the zero-sigma type).
 
 In plain language, \code{phi} controls how wide the hot and cold regions
 are, while \code{sigma} controls how strongly cells sort into the hot parts

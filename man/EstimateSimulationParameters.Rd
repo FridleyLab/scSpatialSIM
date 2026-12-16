@@ -55,7 +55,11 @@ is estimated jointly with \code{sigma} and \code{phi}, keeping the base
 correlation matrix \code{R} fixed at the base-model estimate. The selected
 \code{stat} is fitted across all unique univariate and bivariate curves,
 each normalized by its observed RMS. Scales are not automatically chosen
-and duplicate scales are not allowed.}
+and duplicate scales are not allowed. Loadings for types estimated with
+\code{sigma = 0} are held at zero, and exclusive-label hotspot pairs
+(one flat type and one clustered type with nonzero base correlation) are
+excluded from the loading fit because they have no analytic
+Gaussian-Cox target.}
 
 \item{extra_loading_bounds}{Length-2 finite numeric vector giving the lower
 and upper bounds for each estimated loading. Defaults to \code{c(-2.5, 2.5)}.}
@@ -68,7 +72,10 @@ digits), \code{abundances}, \code{univar_strength}, \code{cluster_scale},
 (observed minimum nearest-neighbour distance among all cells, or \code{NA}
 when fewer than two cells are present), empirical statistics, and the
 method used. \code{min_dist} is returned for the user to apply explicitly
-to \code{GenerateCellTypes()}; it is not applied automatically.
+to \code{GenerateCellTypes()}; it is not applied automatically. In
+\code{empirical_stats}, theoretical L/K/pcf values are \code{NA} for
+exclusive-label hotspot pairs, whose target is not represented by the
+analytic Gaussian-Cox curves.
 }
 \description{
 Fits univariate clustering strength (\code{sigma}), cluster scale
