@@ -88,7 +88,6 @@ test_that("app parameters support fixed total, exact counts, and independent mod
 })
 
 test_that("app simulation honours exact counts and independent-Cox labels", {
-  skip_on_cran()
   p_count <- scSpatialSIM:::multitype_app_prepare_params(app_test_inputs(
     countMode = "count", totalMode = "fixed", shape = "circle"
   ))
@@ -115,7 +114,6 @@ test_that("app simulation honours exact counts and independent-Cox labels", {
 })
 
 test_that("CSV import maps foreground types and chooses a matching label mode", {
-  skip_on_cran()
   set.seed(31)
   dat <- data.frame(
     x = stats::runif(300), y = stats::runif(300),
@@ -136,7 +134,6 @@ test_that("CSV import maps foreground types and chooses a matching label mode", 
 })
 
 test_that("Shiny server responds to statistic, reference, and count controls", {
-  skip_on_cran()
   shiny::testServer(multitype_app_server, {
     args <- app_test_inputs()
     do.call(session[["setInputs"]], args)

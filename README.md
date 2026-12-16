@@ -19,6 +19,12 @@ if (!requireNamespace("devtools", quietly = TRUE)) install.packages("devtools")
 devtools::install_github("FridleyLab/scSpatialSIM")
 ```
 
+A release version is also available from CRAN:
+
+```r
+install.packages("scSpatialSIM")
+```
+
 `spatialTIME` is optional. The package provides its own spatial-statistic
 helpers and exact permutation-free reference curves, so a spatialTIME
 installation is not required to simulate, summarize, or compare patterns.

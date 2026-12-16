@@ -208,7 +208,7 @@ library(spdep)
 #> Linking to GEOS 3.14.1, GDAL 3.13.3, PROJ 9.9.0; sf_use_s2() is TRUE
 results = lapply(spat_data_distribution, function(dat){
   #convert data frame to an sf object compatable with other spdep functions
-  sf_dat = st_as_sf(dat, coords = c("x", "y"))
+  sf_dat = sf::st_as_sf(dat, coords = c("x", "y"))
   #calculate the 10 nearest neighbors
   knn = knearneigh(sf_dat, k = 10)
   #convert knn to neighbor list

@@ -14,11 +14,12 @@ Useful links:
 \itemize{
   \item \url{https://fridleylab.github.io/scSpatialSIM/}
   \item \url{https://github.com/FridleyLab/scSpatialSIM/}
+  \item Report bugs at \url{https://github.com/FridleyLab/scSpatialSIM/issues}
 }
 
 }
 \author{
-\strong{Maintainer}: Fridley Lab \email{fridley.lab@moffitt.org}
+\strong{Maintainer}: Alex Soupir \email{alex.soupir@moffitt.org}
 
 Authors:
 \itemize{
@@ -27,7 +28,12 @@ Authors:
   \item Jordan Creed \email{jordan.creed@moffitt.org}
   \item Julia Wrobel \email{julia.wrobel@cuanschutz.edu}
   \item Oscar Ospina \email{oscar.ospina@moffitt.org}
-  \item Brooke Fridley \email{blfridley@cmh.edu} [copyright holder]
+  \item Brooke Fridley \email{blfridley@cmh.edu}
+}
+
+Other contributors:
+\itemize{
+  \item Moffitt Cancer Center [copyright holder]
 }
 
 }

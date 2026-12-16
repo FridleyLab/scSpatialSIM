@@ -2,7 +2,7 @@
 
 ## Authors
 
-- **Alex Soupir**. Author.
+- **Alex Soupir**. Author, maintainer.
 
 - **Christopher Wilson**. Author.
 
@@ -12,9 +12,9 @@
 
 - **Oscar Ospina**. Author.
 
-- **Brooke Fridley**. Author, copyright holder.
+- **Brooke Fridley**. Author.
 
-- **Fridley Lab**. Maintainer.
+- **Moffitt Cancer Center**. Copyright holder.
 
 ## Citation
 

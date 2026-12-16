@@ -12,9 +12,11 @@ Useful links:
 
 - <https://github.com/FridleyLab/scSpatialSIM/>
 
+- Report bugs at <https://github.com/FridleyLab/scSpatialSIM/issues>
+
 ## Author
 
-**Maintainer**: Fridley Lab <fridley.lab@moffitt.org>
+**Maintainer**: Alex Soupir <alex.soupir@moffitt.org>
 
 Authors:
 
@@ -28,4 +30,8 @@ Authors:
 
 - Oscar Ospina <oscar.ospina@moffitt.org>
 
-- Brooke Fridley <blfridley@cmh.edu> \[copyright holder\]
+- Brooke Fridley <blfridley@cmh.edu>
+
+Other contributors:
+
+- Moffitt Cancer Center \[copyright holder\]

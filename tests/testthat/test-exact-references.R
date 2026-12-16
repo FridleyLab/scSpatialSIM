@@ -1,5 +1,4 @@
 test_that("exact K reference is the all-cell K statistic", {
-  skip_on_cran()
   set.seed(21)
   win <- spatstat.geom::owin(c(0, 1), c(0, 1))
   pp <- spatstat.geom::ppp(
@@ -18,7 +17,6 @@ test_that("exact K reference is the all-cell K statistic", {
 })
 
 test_that("closed-form exact G reference equals exhaustive permutation mean", {
-  skip_on_cran()
   set.seed(22)
   N <- 8
   n <- 4
@@ -39,7 +37,6 @@ test_that("closed-form exact G reference equals exhaustive permutation mean", {
 })
 
 test_that("exact bivariate G reference equals exhaustive disjoint-label mean", {
-  skip_on_cran()
   set.seed(24)
   N <- 7
   n_i <- 3
@@ -69,7 +66,6 @@ test_that("exact bivariate G reference equals exhaustive disjoint-label mean", {
 })
 
 test_that("exact statistics expose references and G fallback explicitly", {
-  skip_on_cran()
   set.seed(23)
   win <- spatstat.geom::owin(c(0, 1), c(0, 1))
   pp <- spatstat.geom::ppp(
@@ -106,7 +102,6 @@ test_that("exact statistics expose references and G fallback explicitly", {
 })
 
 test_that("exact G requires the raw nearest-neighbour correction", {
-  skip_on_cran()
   win <- spatstat.geom::owin(c(0, 1), c(0, 1))
   pp <- spatstat.geom::ppp(
     stats::runif(30), stats::runif(30), window = win,

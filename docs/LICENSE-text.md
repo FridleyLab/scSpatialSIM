@@ -1,4 +1,4 @@
 # License
 
     YEAR: 2023
-    COPYRIGHT HOLDER: mIFsim authors
+    COPYRIGHT HOLDER: Moffitt Cancer Center

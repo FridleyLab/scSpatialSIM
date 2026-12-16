@@ -10,7 +10,6 @@ test_that("CreateSimulationObject initializes multitype defaults", {
 })
 
 test_that("GenerateCellTypes populates slots and preserves columns", {
-  skip_on_cran()
   win <- spatstat.geom::owin(c(0, 10), c(0, 10))
   obj <- CreateSimulationObject(sims = 2, cell_types = 2, window = win)
   obj <- GenerateSpatialPattern(obj, lambda = 20)
@@ -43,7 +42,6 @@ test_that("GenerateCellTypes populates slots and preserves columns", {
 })
 
 test_that("EstimateSimulationParameters keeps small lambda precision", {
-  skip_on_cran()
   set.seed(11)
   win <- spatstat.geom::owin(c(0, 100), c(0, 100))
   x <- stats::runif(50, 0, 100)
@@ -104,7 +102,6 @@ test_that("C++ helpers match R implementations", {
 })
 
 test_that("Spatial statistics and downstream helpers work on multitype output", {
-  skip_on_cran()
   win <- spatstat.geom::owin(c(0, 10), c(0, 10))
   obj <- CreateSimulationObject(sims = 1, cell_types = 2, window = win)
   obj <- GenerateSpatialPattern(obj, lambda = 30)

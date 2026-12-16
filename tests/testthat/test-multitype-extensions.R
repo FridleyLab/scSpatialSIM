@@ -1,5 +1,4 @@
 test_that("single cell type uses the multitype engine", {
-  skip_on_cran()
   win <- spatstat.geom::owin(c(0, 10), c(0, 10))
   obj <- CreateSimulationObject(sims = 1, cell_types = 1, window = win)
   obj <- GenerateCellTypes(obj, n_cells = 200, abundances = 0.2,
@@ -11,7 +10,6 @@ test_that("single cell type uses the multitype engine", {
 })
 
 test_that("exact counts and exact n_cells are honoured", {
-  skip_on_cran()
   win <- spatstat.geom::owin(c(0, 10), c(0, 10))
   obj <- CreateSimulationObject(sims = 1, cell_types = 2, window = win)
   obj <- GenerateCellTypes(obj, counts = c(3, 8), n_cells = 100,
@@ -26,7 +24,6 @@ test_that("exact counts and exact n_cells are honoured", {
 })
 
 test_that("n_cells works with a circular TMA-like window", {
-  skip_on_cran()
   win <- spatstat.geom::disc(radius = 0.5, centre = c(0, 0))
   obj <- CreateSimulationObject(sims = 1, cell_types = 1, window = win)
   obj <- GenerateCellTypes(obj, n_cells = 50, abundances = 0.2,
@@ -39,7 +36,6 @@ test_that("n_cells works with a circular TMA-like window", {
 })
 
 test_that("hard-core min_dist is respected", {
-  skip_on_cran()
   win <- spatstat.geom::owin(c(0, 10), c(0, 10))
   s <- simulate_multitype_cells(win = win, lambda = 30,
     abundances = c(0.1, 0.05), univar_strength = c(1.2, 0),
@@ -52,7 +48,6 @@ test_that("hard-core min_dist is respected", {
 })
 
 test_that("independent-Cox mode avoids background competition", {
-  skip_on_cran()
   win <- spatstat.geom::owin(c(0, 10), c(0, 10))
   s <- simulate_multitype_cells(win = win, lambda = 30,
     abundances = c(0.6, 0.4), univar_strength = c(1.2, 0.8),
@@ -66,7 +61,6 @@ test_that("independent-Cox mode avoids background competition", {
 })
 
 test_that("independent mode ignores hotspot exclusion for sigma = 0", {
-  skip_on_cran()
   win <- spatstat.geom::owin(c(0, 10), c(0, 10))
   s <- simulate_multitype_cells(win = win, lambda = 30,
     abundances = c(0.5, 0.5), univar_strength = c(1.2, 0),
@@ -80,7 +74,6 @@ test_that("independent mode ignores hotspot exclusion for sigma = 0", {
 })
 
 test_that("independent-mode hard-core thinning preserves realized counts", {
-  skip_on_cran()
   win <- spatstat.geom::owin(c(0, 10), c(0, 10))
   s <- simulate_multitype_cells(win = win, lambda = 30,
     abundances = c(0.5, 0.5), univar_strength = c(1.2, 0.8),
@@ -96,7 +89,6 @@ test_that("independent-mode hard-core thinning preserves realized counts", {
 })
 
 test_that("independent-mode hard-core thinning keeps probability columns aligned", {
-  skip_on_cran()
   win <- spatstat.geom::owin(c(0, 10), c(0, 10))
   obj <- CreateSimulationObject(sims = 1, cell_types = 2, window = win)
   obj <- GenerateCellTypes(obj, lambda = 30,
@@ -113,7 +105,6 @@ test_that("independent-mode hard-core thinning keeps probability columns aligned
 })
 
 test_that("extra short-range component can change bivariate sign", {
-  skip_on_cran()
   win <- spatstat.geom::owin(c(0, 20), c(0, 20))
   vals <- lapply(1:3, function(rep) {
     s <- simulate_multitype_cells(win = win, lambda = 20,
@@ -132,7 +123,6 @@ test_that("extra short-range component can change bivariate sign", {
 })
 
 test_that("extra_factors validates and combines multi-scale components", {
-  skip_on_cran()
   win <- spatstat.geom::owin(c(0, 10), c(0, 10))
   args <- list(
     win = win, lambda = 20, abundances = c(0.2, 0.1),
@@ -175,7 +165,6 @@ test_that("extra_factors validates and combines multi-scale components", {
 })
 
 test_that("extra_factors produce sign-changing bivariate L and theoretical curves", {
-  skip_on_cran()
   win <- spatstat.geom::owin(c(0, 20), c(0, 20))
   factors <- list(list(scale = 1, loading = c(-1, 1)))
   sims <- lapply(1:3, function(rep) {
@@ -213,7 +202,6 @@ test_that("extra_factors produce sign-changing bivariate L and theoretical curve
 })
 
 test_that("EstimateSimulationParameters reports extra factors and min_dist", {
-  skip_on_cran()
   win <- spatstat.geom::owin(c(0, 20), c(0, 20))
   s <- simulate_multitype_cells(
     win = win, lambda = 30, abundances = c(0.2, 0.1),
@@ -248,7 +236,6 @@ test_that("EstimateSimulationParameters reports extra factors and min_dist", {
 })
 
 test_that("GenerateCellTypeCores crops fields and is reproducible", {
-  skip_on_cran()
   win <- spatstat.geom::owin(c(0, 20), c(0, 20))
   sim <- CreateSimulationObject(sims = 1, cell_types = 2, window = win)
   sim <- GenerateCellTypes(sim, n_cells = 1200,
@@ -280,7 +267,6 @@ test_that("DrawCellTypeCounts respects bounds and seed", {
 })
 
 test_that("same seed reproduces the same multitype simulation", {
-  skip_on_cran()
   win <- spatstat.geom::owin(c(0, 10), c(0, 10))
   make_one <- function() {
     obj <- CreateSimulationObject(sims = 2, cell_types = 2, window = win)

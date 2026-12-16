@@ -1,5 +1,4 @@
 test_that("spatstat edge-correction aliases are resolved", {
-  skip_on_cran()
   set.seed(1)
   win <- spatstat.geom::owin(c(0, 10), c(0, 10))
   pp <- spatstat.geom::ppp(

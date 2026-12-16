@@ -1,6 +1,7 @@
-#' Round spatstat window
+#' Circular spatstat window
 #'
-#' A mask that turns a window from spatstat round to mimic a window that is similar to most tissue microarray image scans
+#' A circular mask window used to mimic the field of view of a tissue
+#' microarray core.
 #'
 #' @format An \code{owin} object with many slots describing the size and mask
 #' \describe{

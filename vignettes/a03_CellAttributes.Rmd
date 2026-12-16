@@ -119,7 +119,7 @@ library(dplyr)
 library(spdep)
 results = lapply(spat_data_distribution, function(dat){
   #convert data frame to an sf object compatable with other spdep functions
-  sf_dat = st_as_sf(dat, coords = c("x", "y"))
+  sf_dat = sf::st_as_sf(dat, coords = c("x", "y"))
   #calculate the 10 nearest neighbors
   knn = knearneigh(sf_dat, k = 10)
   #convert knn to neighbor list

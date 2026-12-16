@@ -73,4 +73,4 @@
   : summary function for SpatSimObj
 
 - [`wm`](https://fridleylab.github.io/scSpatialSIM/reference/wm.md) :
-  Round spatstat window
+  Circular spatstat window
