@@ -236,7 +236,8 @@ add_extra_grf_components <- function(grf, win, n_grid, extra_shift_mat, extra_sc
 # Build intensity multipliers m_k(x) on points and/or grid, including the
 # hotspot-focused exclusion/attraction rules for univariately unclustered types.
 build_multitype_multipliers <- function(Z, Z_grid, univar_strength, R,
-                                        hotspot_quantile, hot_q = NULL) {
+                                        hotspot_quantile, hot_q = NULL,
+                                        use_hotspot = TRUE) {
   K <- length(univar_strength)
   n_grid <- nrow(Z_grid[[1]])
   n_pts <- if (is.null(Z)) 0L else nrow(Z)
@@ -249,6 +250,9 @@ build_multitype_multipliers <- function(Z, Z_grid, univar_strength, R,
       }
       m_grid[[k]] <- exp(univar_strength[k] * pmin(pmax(Z_grid[[k]], -4), 4))
     }
+  }
+  if (!use_hotspot) {
+    return(list(m_pts = m_pts, m_grid = m_grid, hot_q = hot_q))
   }
   clustered_idx <- which(univar_strength > 0)
   hot_q_out <- hot_q
@@ -495,7 +499,13 @@ simulate_multitype_cells <- function(
       Z_grid[[k]] <- (fk - mu) / sd
       grf$fields[[k]] <- Z_grid[[k]]
     }
-    mult_g <- build_multitype_multipliers(NULL, Z_grid, univar_strength, R, hotspot_quantile)
+    # Independent labels are a marked superposition of the correlated Cox
+    # fields: each type's intensity uses only its own field and sigma. The
+    # hotspot-exclusion branch is an exclusive-label rule and is disabled here,
+    # so sigma = 0 gives a flat homogeneous intensity consistent with the
+    # analytic Gaussian-Cox L curves.
+    mult_g <- build_multitype_multipliers(NULL, Z_grid, univar_strength, R,
+                                          hotspot_quantile, use_hotspot = FALSE)
     norm_k <- vapply(seq_len(K), function(k) mean(mult_g$m_grid[[k]]), numeric(1))
     if (any(!is.finite(norm_k)) || any(norm_k <= 0)) stop("Could not normalize a type intensity field.")
     m_grid <- lapply(seq_len(K), function(k) mult_g$m_grid[[k]] / norm_k[k])
@@ -506,14 +516,8 @@ simulate_multitype_cells <- function(
     pp_cand <- spatstat.random::rpoispp(lambda = lambda_max, win = win)
     x <- pp_cand$x
     y <- pp_cand$y
-    if (!is.null(min_dist) && length(x) > 0) {
-      ord <- sample.int(length(x))
-      keep_hc <- if (use_cpp) thin_hardcore_cpp(x[ord], y[ord], min_dist) else thin_hardcore_r(x[ord], y[ord], min_dist)
-      x <- x[ord][keep_hc]
-      y <- y[ord][keep_hc]
-    }
     n_pts <- length(x)
-    if (n_pts == 0) stop("Independent mode produced no candidate points; check lambda and min_dist.")
+    if (n_pts == 0) stop("Independent mode produced no candidate points; check lambda.")
     Z_pts <- matrix(0, nrow = n_pts, ncol = K)
     for (k in seq_len(K)) {
       Z_pts[, k] <- if (use_cpp) {
@@ -522,7 +526,10 @@ simulate_multitype_cells <- function(
         interp_grid_pts(grf$fields[[k]], x, y, grf$xr, grf$yr)
       }
     }
-    mult_p <- build_multitype_multipliers(Z_pts, Z_grid, univar_strength, R, hotspot_quantile, hot_q = mult_g$hot_q)
+    mult_p <- build_multitype_multipliers(Z_pts, Z_grid, univar_strength, R,
+                                          hotspot_quantile,
+                                          hot_q = mult_g$hot_q,
+                                          use_hotspot = FALSE)
     m_pts <- mult_p$m_pts
     for (k in seq_len(K)) m_pts[, k] <- m_pts[, k] / norm_k[k]
     int_types <- lambda * sweep(m_pts, 2, abundances, "*")
@@ -545,10 +552,29 @@ simulate_multitype_cells <- function(
     y <- y[keep_cell]
     lab_idx <- lab_idx[keep_cell]
     n_pts <- length(x)
-    if (n_pts == 0) stop("Independent mode produced no labeled cells; check lambda, abundances and min_dist.")
+    if (n_pts == 0) stop("Independent mode produced no labeled cells; check lambda and abundances.")
     probs <- p_type[keep_cell, , drop = FALSE]
     all_levels <- c("Background", cell_names)
     labels <- factor(all_levels[lab_idx], levels = all_levels)
+    # Hard-core thinning is applied after labels in independent mode. Thinning
+    # the oversampled homogeneous candidate cloud before labels would starve
+    # the realized counts because most candidates would later be dropped anyway.
+    if (!is.null(min_dist) && n_pts > 0) {
+      ord <- sample.int(n_pts)
+      keep_hc <- if (use_cpp) {
+        thin_hardcore_cpp(x[ord], y[ord], min_dist)
+      } else {
+        thin_hardcore_r(x[ord], y[ord], min_dist)
+      }
+      x <- x[ord][keep_hc]
+      y <- y[ord][keep_hc]
+      labels <- labels[ord][keep_hc]
+      probs <- probs[ord, , drop = FALSE]
+      n_pts <- length(x)
+      if (n_pts == 0) {
+        stop("Independent mode produced no labeled cells after `min_dist` thinning; check lambda, abundances and min_dist.")
+      }
+    }
     if (store_grids) {
       prob_grids <- lapply(seq_len(K), function(k) {
         lambda * abundances[k] * m_grid[[k]] / pmax(lambda_grid, 1e-12)
@@ -921,13 +947,15 @@ compute_all_L <- function(pp, cell_names, r_max = 2.0, n_r = 50, correction = "t
           spatstat.explore::Lest(sub_pp, r = r_seq, correction = correction),
           error = function(e) NULL
         )
-        if (!is.null(L_obj)) val <- L_obj[[correction]] - L_obj$r
+        l_vals <- .spatstat_correction_value(L_obj, correction)
+        if (!is.null(l_vals)) val <- l_vals - L_obj$r
       } else if (i != j && ni >= 3 && nj >= 3) {
         L_obj <- tryCatch(
           spatstat.explore::Lcross(pp, i = ti, j = tj, r = r_seq, correction = correction),
           error = function(e) NULL
         )
-        if (!is.null(L_obj)) val <- L_obj[[correction]] - L_obj$r
+        l_vals <- .spatstat_correction_value(L_obj, correction)
+        if (!is.null(l_vals)) val <- l_vals - L_obj$r
       }
 
       results[[length(results) + 1]] <- data.frame(

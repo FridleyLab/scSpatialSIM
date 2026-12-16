@@ -41,7 +41,8 @@ side.}
 \item{stat}{Statistic used for fitting: \code{"pcf"} (default),
 \code{"K"}, or \code{"L"}.}
 
-\item{correction}{Edge correction passed to spatstat.}
+\item{correction}{Edge correction passed to spatstat; aliases such as
+\code{"isot"} and \code{"best"} are supported.}
 
 \item{use_cpp}{Logical; use compiled L-curve quadrature when available.}
 }

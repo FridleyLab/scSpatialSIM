@@ -3,6 +3,31 @@
 # K/G/L diagnostics and parameter extraction for the staging engine.
 # ==============================================================================
 
+# spatstat accepts correction aliases whose output column names differ from the
+# argument (isot -> iso, translate/translation -> trans, none -> un/un, best ->
+# the selected correction column). Return the matching curve without assuming
+# the argument is itself a column name.
+.spatstat_correction_value <- function(obj, correction) {
+  if (is.null(obj)) return(NULL)
+  nms <- names(obj)
+  candidates <- switch(
+    correction,
+    trans = "trans",
+    translate = "trans",
+    translation = "trans",
+    isot = "iso",
+    isotropic = "iso",
+    Ripley = "iso",
+    none = c("un", "raw"),
+    periodic = "per",
+    best = c("best", "iso", "km", "trans", "un", "raw"),
+    correction
+  )
+  hit <- candidates[candidates %in% nms]
+  if (length(hit) == 0L) return(NULL)
+  obj[[hit[1]]]
+}
+
 # ------------------------------------------------------------------------------
 # Exact permutation-null reference helpers
 # ------------------------------------------------------------------------------
@@ -17,8 +42,9 @@ compute_K_all_reference <- function(pp, r_seq, correction = "trans") {
     spatstat.explore::Kest(pp, r = r_seq, correction = correction),
     error = function(e) NULL
   )
-  if (!is.null(K_obj) && correction %in% names(K_obj)) {
-    k_all <- K_obj[[correction]]
+  k_vals <- .spatstat_correction_value(K_obj, correction)
+  if (!is.null(k_vals)) {
+    k_all <- k_vals
   }
   k_all
 }
@@ -96,10 +122,12 @@ compute_all_K <- function(pp, cell_names, r_max = 2.0, n_r = 50, correction = "t
       if (i == j && ni >= 5) {
         sub_pp <- pp[spatstat.geom::marks(pp) == ti]
         K_obj <- tryCatch(spatstat.explore::Kest(sub_pp, r = r_seq, correction = correction), error = function(e) NULL)
-        if (!is.null(K_obj)) val <- K_obj[[correction]]
+        k_vals <- .spatstat_correction_value(K_obj, correction)
+        if (!is.null(k_vals)) val <- k_vals
       } else if (i != j && ni >= 3 && nj >= 3) {
         K_obj <- tryCatch(spatstat.explore::Kcross(pp, i = ti, j = tj, r = r_seq, correction = correction), error = function(e) NULL)
-        if (!is.null(K_obj)) val <- K_obj[[correction]]
+        k_vals <- .spatstat_correction_value(K_obj, correction)
+        if (!is.null(k_vals)) val <- k_vals
       }
       results[[length(results) + 1]] <- data.frame(
         r = r_seq, K = val, K_reference_exact = K_all,
@@ -121,7 +149,6 @@ compute_all_G <- function(pp, cell_names, r_max = 2.0, n_r = 50,
   r_seq <- seq(0, safe_rmax, length.out = n_r)
   K <- length(cell_names)
   results <- list()
-  g_col <- if (correction == "none") "raw" else correction
   n_by_type <- vapply(cell_names, function(ct) {
     sum(spatstat.geom::marks(pp) == ct)
   }, integer(1))
@@ -156,7 +183,8 @@ compute_all_G <- function(pp, cell_names, r_max = 2.0, n_r = 50,
         sub_pp <- pp[spatstat.geom::marks(pp) == ti]
         G_obj <- tryCatch(spatstat.explore::Gest(sub_pp, r = r_seq, correction = correction), error = function(e) NULL)
         if (!is.null(G_obj)) {
-          val <- G_obj[[g_col]]
+          g_vals <- .spatstat_correction_value(G_obj, correction)
+          if (!is.null(g_vals)) val <- g_vals
           theo <- G_obj$theo
         }
         if (!is.null(exact_G_uni) && n_by_type[i] >= 5L) {
@@ -165,7 +193,8 @@ compute_all_G <- function(pp, cell_names, r_max = 2.0, n_r = 50,
       } else if (i != j && ni >= 3 && nj >= 3) {
         G_obj <- tryCatch(spatstat.explore::Gcross(pp, i = ti, j = tj, r = r_seq, correction = correction), error = function(e) NULL)
         if (!is.null(G_obj)) {
-          val <- G_obj[[g_col]]
+          g_vals <- .spatstat_correction_value(G_obj, correction)
+          if (!is.null(g_vals)) val <- g_vals
           theo <- G_obj$theo
         }
         if (!is.null(exact_G_cross) && nj >= 3L) {
@@ -204,10 +233,12 @@ compute_all_pcf <- function(pp, cell_names, r_max = 2.0, n_r = 50, correction = 
       if (i == j && ni >= 5) {
         sub_pp <- pp[spatstat.geom::marks(pp) == ti]
         g_obj <- tryCatch(spatstat.explore::pcf(sub_pp, r = r_seq, correction = correction), error = function(e) NULL)
-        if (!is.null(g_obj)) val <- g_obj[[correction]]
+        g_vals <- .spatstat_correction_value(g_obj, correction)
+        if (!is.null(g_vals)) val <- g_vals
       } else if (i != j && ni >= 3 && nj >= 3) {
         g_obj <- tryCatch(spatstat.explore::pcfcross(pp, i = ti, j = tj, r = r_seq, correction = correction), error = function(e) NULL)
-        if (!is.null(g_obj)) val <- g_obj[[correction]]
+        g_vals <- .spatstat_correction_value(g_obj, correction)
+        if (!is.null(g_vals)) val <- g_vals
       }
       results[[length(results) + 1]] <- data.frame(
         r = r_seq, pcf = val, type_i = ti, type_j = tj,
@@ -247,10 +278,14 @@ theoretical_pcf <- function(r, sigma_i, sigma_j, phi_i, phi_j, rho_ij) {
 #' @param r_max Maximum radius. Defaults to one quarter of the smaller window
 #'   side.
 #' @param n_r Number of radii.
-#' @param correction_K Edge correction for K.
-#' @param correction_G Edge correction for G.
-#' @param correction_L Edge correction for L.
-#' @param correction_pcf Edge correction for the pair correlation function.
+#' @param correction_K Edge correction for K, passed to \code{spatstat.explore}.
+#'   Aliases such as \code{"isot"} and \code{"best"} are supported.
+#' @param correction_G Edge correction for G, passed to \code{spatstat.explore}.
+#' @param correction_L Edge correction for L, passed to \code{spatstat.explore}.
+#'   Aliases such as \code{"isot"} and \code{"best"} are supported.
+#' @param correction_pcf Edge correction for the pair correlation function,
+#'   passed to \code{spatstat.explore}. Aliases such as \code{"isot"} and
+#'   \code{"best"} are supported.
 #' @param win Optional \code{owin} window when \code{data} is a data.frame.
 #' @param params Optional parameter list with \code{cell_names},
 #'   \code{univar_strength}, \code{cluster_scale}, and \code{R}.
@@ -477,7 +512,8 @@ CalculateL <- function(data, ...) CalculateSpatialStats(data, stats = "L", ...)
 #' @param rho_threshold Minimum absolute correlation to keep a pairwise shift.
 #' @param stat Statistic used for fitting: \code{"pcf"} (default),
 #'   \code{"K"}, or \code{"L"}.
-#' @param correction Edge correction passed to spatstat.
+#' @param correction Edge correction passed to spatstat; aliases such as
+#'   \code{"isot"} and \code{"best"} are supported.
 #' @param use_cpp Logical; use compiled L-curve quadrature when available.
 #'
 #' @return A list with estimated \code{lambda} (rounded to 4 significant
@@ -534,7 +570,8 @@ EstimateSimulationParameters <- function(data, foreground_types = NULL,
     if (stat == "K") {
       K_obj <- tryCatch(spatstat.explore::Kest(sub_pp, r = r_seq, correction = correction), error = function(e) NULL)
       if (is.null(K_obj)) return(c(0, NA))
-      emp <- K_obj[[correction]]
+      emp <- .spatstat_correction_value(K_obj, correction)
+      if (is.null(emp)) return(c(0, NA))
       obj <- function(par) {
         theo <- theoretical_K(r_seq, par[1], par[1], par[2], par[2], 1)
         safe_sum((emp - theo)^2)
@@ -542,7 +579,8 @@ EstimateSimulationParameters <- function(data, foreground_types = NULL,
     } else {
       g_obj <- tryCatch(spatstat.explore::pcf(sub_pp, r = r_seq, correction = correction), error = function(e) NULL)
       if (is.null(g_obj)) return(c(0, NA))
-      emp <- g_obj[[correction]]
+      emp <- .spatstat_correction_value(g_obj, correction)
+      if (is.null(emp)) return(c(0, NA))
       obj <- function(par) {
         theo <- theoretical_pcf(r_seq, par[1], par[1], par[2], par[2], 1)
         w <- 1 / (theo + 0.05)
@@ -577,7 +615,8 @@ EstimateSimulationParameters <- function(data, foreground_types = NULL,
           if (stat == "K") {
             K_obj <- tryCatch(spatstat.explore::Kcross(pp, i = ti, j = tj, r = r_seq, correction = correction), error = function(e) NULL)
             if (is.null(K_obj)) next
-            emp <- K_obj[[correction]]
+            emp <- .spatstat_correction_value(K_obj, correction)
+            if (is.null(emp)) next
             obj <- function(rho) {
               theo <- theoretical_K(r_seq, si, sj, phi_hat[i], phi_hat[j], rho)
               safe_sum((emp - theo)^2)
@@ -585,7 +624,8 @@ EstimateSimulationParameters <- function(data, foreground_types = NULL,
           } else {
             g_obj <- tryCatch(spatstat.explore::pcfcross(pp, i = ti, j = tj, r = r_seq, correction = correction), error = function(e) NULL)
             if (is.null(g_obj)) next
-            emp <- g_obj[[correction]]
+            emp <- .spatstat_correction_value(g_obj, correction)
+            if (is.null(emp)) next
             obj <- function(rho) {
               theo <- theoretical_pcf(r_seq, si, sj, phi_hat[i], phi_hat[j], rho)
               w <- 1 / (theo + 0.05)

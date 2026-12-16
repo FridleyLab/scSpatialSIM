@@ -103,10 +103,14 @@ retained from the parent; tissue/hole kernels are not recomputed for the cores.
 
 ### Independent-Cox (non-exclusive) mode
 
-`label_mode = "independent"` simulates each foreground type as its own Cox
-process and combines them as a marked superposition. It has no Background
-competition and no label-saturation/capping. It requires a fresh object (no
-existing Patterns/Spatial Files) and does not accept `n_cells`, `counts`, or
+`label_mode = "independent"` combines correlated Cox fields as a non-exclusive
+marked superposition. It has no Background competition and no
+label-saturation/capping. The name describes the labeling (no competition),
+not statistical independence: types can be associated through `shift_mat` or
+`extra_shift_mat` whenever both have `univar_strength > 0`. A type with
+`univar_strength = 0` has flat intensity and is homogeneous; the
+hotspot-exclusion rule is not applied in this mode. It requires a fresh object
+(no existing Patterns/Spatial Files) and does not accept `n_cells`, `counts`, or
 `base_pts`. `abundances` may sum to one when there is no Background.
 
 ```{r independent}
@@ -122,9 +126,12 @@ prop.table(table(ind@`Spatial Files`[[1]]$cell_type))
 ### Hard-core inhibition (`min_dist`)
 
 `min_dist` applies a sequential hard-core thinning so no two accepted cells are
-closer than that distance. This is an approximation to a minimum nuclear
-exclusion distance; it reduces realized cell count relative to `lambda` or
-`n_cells`.
+closer than that distance. In exclusive mode base points are thinned before
+labels; in independent mode labeled cells are thinned after the marked
+superposition is drawn, which avoids starving counts by thinning oversampled
+candidates first. This is an approximation to a minimum nuclear exclusion
+distance; it reduces realized cell count relative to `lambda` or `n_cells`, and
+the Gaussian-Cox analytic L/K curves do not include the hard-core exclusion.
 
 ```{r hardcore}
 hc <- CreateSimulationObject(sims = 1, cell_types = 2, window = win)

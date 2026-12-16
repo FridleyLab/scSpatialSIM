@@ -65,6 +65,34 @@ test_that("independent-Cox mode avoids background competition", {
   expect_gt(s$n_points, 1000)
 })
 
+test_that("independent mode ignores hotspot exclusion for sigma = 0", {
+  skip_on_cran()
+  win <- spatstat.geom::owin(c(0, 10), c(0, 10))
+  s <- simulate_multitype_cells(win = win, lambda = 30,
+    abundances = c(0.5, 0.5), univar_strength = c(1.2, 0),
+    cluster_scale = c(0.65, 0.65),
+    shift_mat = matrix(c(0, 0.8, 0.8, 0), 2, 2),
+    cell_names = c("A", "B"), n_grid = 64, seed = 12,
+    label_mode = "independent", store_grids = FALSE)
+  # A sigma = 0 type has a flat multiplier; its per-candidate probability
+  # must not vary with the other type's hotspots.
+  expect_lt(diff(range(s$probs[, 2])), 1e-12)
+})
+
+test_that("independent-mode hard-core thinning preserves realized counts", {
+  skip_on_cran()
+  win <- spatstat.geom::owin(c(0, 10), c(0, 10))
+  s <- simulate_multitype_cells(win = win, lambda = 30,
+    abundances = c(0.5, 0.5), univar_strength = c(1.2, 0.8),
+    cluster_scale = c(0.65, 0.65),
+    shift_mat = matrix(c(0, 0.2, 0.2, 0), 2, 2),
+    cell_names = c("A", "B"), n_grid = 64, seed = 11,
+    label_mode = "independent", min_dist = 0.5, store_grids = FALSE)
+  d <- stats::dist(s$df[, c("x", "y")])
+  expect_gte(min(d), 0.5 - 1e-8)
+  expect_gt(s$n_points, 150)
+})
+
 test_that("extra short-range component can change bivariate sign", {
   skip_on_cran()
   win <- spatstat.geom::owin(c(0, 20), c(0, 20))

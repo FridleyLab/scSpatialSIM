@@ -41,7 +41,8 @@ multitype_palette <- function(cell_names) {
 #'   \code{"Background"}.
 #' @param n_grid Integer latent-field grid resolution.
 #' @param hotspot_quantile Quantile in (0, 1) defining hotspots of clustered
-#'   types for hotspot-focused segregation.
+#'   types for hotspot-focused segregation. Used only in exclusive-label mode;
+#'   ignored when \code{label_mode = "independent"}.
 #' @param seed Optional integer seed.
 #' @param overwrite Logical; replace existing multitype assignments if present.
 #' @param base_pts Optional data.frame or list of data.frames with columns
@@ -51,11 +52,15 @@ multitype_palette <- function(cell_names) {
 #' @param store_grids Logical; store probability grids for plotting.
 #' @param use_cpp Logical; use compiled hot loops when available.
 #' @param label_mode Either \code{"exclusive"} (default; mutually exclusive
-#'   labels with a Background class) or \code{"independent"} (each type is its
-#'   own Cox process, combined as a marked superposition without Background
-#'   competition or label saturation). Independent mode generates its own point
-#'   locations, so it requires a fresh object without Patterns/Spatial Files and
-#'   does not accept \code{n_cells}, \code{counts}, or \code{base_pts}.
+#'   labels with a Background class) or \code{"independent"} (a non-exclusive
+#'   marked superposition of the correlated Cox fields without Background
+#'   competition or label saturation). Independent mode is not statistically
+#'   independent across types when \code{shift_mat} or \code{extra_shift_mat}
+#'   correlates fields and both types have \code{sigma > 0}; a type with
+#'   \code{sigma = 0} has flat intensity and is homogeneous. Independent mode
+#'   generates its own point locations, so it requires a fresh object without
+#'   Patterns/Spatial Files and does not accept \code{n_cells}, \code{counts}, or
+#'   \code{base_pts}.
 #' @param n_cells Optional exact total number of base cells per simulation. Only
 #'   used when no base points already exist (no Patterns/Spatial Files/base_pts).
 #'   This is an alternative to the Poisson total governed by \code{lambda}; the
@@ -66,10 +71,12 @@ multitype_palette <- function(cell_names) {
 #'   points exist and \code{n_cells} is omitted, the total cells equal the row
 #'   sums (no Background); pass \code{n_cells} to leave a Background remainder.
 #' @param min_dist Optional non-negative hard-core inhibition distance. Base
-#'   points (after generation, before labels, or candidate points in independent
-#'   mode) are thinned in random order so that no two accepted cells are closer
-#'   than \code{min_dist}. This reduces realized cell count relative to
-#'   \code{lambda}/\code{n_cells}; count the actual cells in the result.
+#'   points are thinned in random order so that no two accepted cells are closer
+#'   than \code{min_dist}. In exclusive mode thinning occurs before labels; in
+#'   independent mode it occurs after labels, so oversampled candidate points do
+#'   not starve the realized counts. This reduces realized cell count relative to
+#'   \code{lambda}/\code{n_cells}; count the actual cells in the result. The
+#'   Gaussian-Cox analytic L/K curves do not include hard-core inhibition.
 #' @param extra_shift_mat Optional K x K symmetric matrix for an additional
 #'   short/spatial-scale interaction component, using the same convention as
 #'   \code{shift_mat} (0 = attraction, 0.5 = independence, 1 = segregation,
@@ -121,6 +128,13 @@ multitype_palette <- function(cell_names) {
 #'   \code{\link{DrawCellTypeCounts}} can draw bounded count targets for rare
 #'   types, and \code{\link{GenerateCellTypeCores}} can crop a larger field
 #'   into multiple core samples.
+#'
+#'   In independent mode the intensity multiplier for type \code{k} is
+#'   \code{exp(sigma_k * Z_k)}; hotspot-exclusion rules are not applied. Thus a
+#'   type with \code{sigma = 0} is homogeneous and cross-type association arises
+#'   only when correlated fields act through positive \code{sigma} values. This
+#'   matches the package's analytic Gaussian-Cox L curves. Hard-core thinning is
+#'   applied to the labeled cells, after the marked superposition is drawn.
 #'
 #' @export
 #'

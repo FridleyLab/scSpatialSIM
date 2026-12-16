@@ -43,13 +43,17 @@ side.}
 
 \item{n_r}{Number of radii.}
 
-\item{correction_K}{Edge correction for K.}
+\item{correction_K}{Edge correction for K, passed to \code{spatstat.explore}.
+Aliases such as \code{"isot"} and \code{"best"} are supported.}
 
-\item{correction_G}{Edge correction for G.}
+\item{correction_G}{Edge correction for G, passed to \code{spatstat.explore}.}
 
-\item{correction_L}{Edge correction for L.}
+\item{correction_L}{Edge correction for L, passed to \code{spatstat.explore}.
+Aliases such as \code{"isot"} and \code{"best"} are supported.}
 
-\item{correction_pcf}{Edge correction for the pair correlation function.}
+\item{correction_pcf}{Edge correction for the pair correlation function,
+passed to \code{spatstat.explore}. Aliases such as \code{"isot"} and
+\code{"best"} are supported.}
 
 \item{win}{Optional \code{owin} window when \code{data} is a data.frame.}
 
