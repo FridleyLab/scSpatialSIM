@@ -37,6 +37,7 @@
     <li><a class="dropdown-item" href="../articles/a03_CellAttributes.html">Adding Continuous Cell Attributes</a></li>
     <li><a class="dropdown-item" href="../articles/a04_Extensions.html">Counts, Cores, and Experimental Multi-Scale Features</a></li>
     <li><a class="dropdown-item" href="../articles/a05_Exact_References_and_Explorer.html">Exact References and the Shiny Explorer</a></li>
+    <li><a class="dropdown-item" href="../articles/vectra-workflow.html">Estimating multi-scale parameters from VectraPolarisData</a></li>
   </ul>
 </li>
       </ul>
@@ -360,8 +361,15 @@ candidate generation expensive.</li>
 <li>Hard-core thinning lowers the realized number of cells; resist the
 temptation to treat <code>n_cells</code> as exact when
 <code>min_dist</code> is used.</li>
-<li>Extra multi-scale interactions are experimental and are not yet
-estimated by <code><a href="../reference/EstimateSimulationParameters.html">EstimateSimulationParameters()</a></code>.</li>
+<li>
+<code>EstimateSimulationParameters(extra_scales = ...)</code> can
+estimate one rank-one loading vector per user-chosen scale, keeping the
+base <code>R</code> fixed and returning <code>extra_factors</code> and
+<code>R</code> for direct use in simulation and theoretical curves.
+Estimating several scales jointly from a single core is still a
+difficult, in-sample problem. The observed minimum nearest-neighbour
+distance is also returned as <code>min_dist</code>; applying it is
+opt-in through <code><a href="../reference/GenerateCellTypes.html">GenerateCellTypes()</a></code>.</li>
 <li>Multiple cores from one parent share the parent field and therefore
 estimate heterogeneity but are not independent replicates for Monte
 Carlo error.</li>

@@ -212,6 +212,41 @@ test_that("extra_factors produce sign-changing bivariate L and theoretical curve
   expect_true(all(is.finite(stats$theoretical)))
 })
 
+test_that("EstimateSimulationParameters reports extra factors and min_dist", {
+  skip_on_cran()
+  win <- spatstat.geom::owin(c(0, 20), c(0, 20))
+  s <- simulate_multitype_cells(
+    win = win, lambda = 30, abundances = c(0.2, 0.1),
+    univar_strength = c(1.2, 1.2), cluster_scale = c(2.5, 2.5),
+    shift_mat = matrix(c(0, 0.4, 0.4, 0), 2, 2),
+    extra_factors = list(list(scale = 1.5, loading = c(-1, 1))),
+    cell_names = c("Type_1", "Type_2"), n_grid = 96, seed = 2,
+    store_grids = FALSE, label_mode = "independent"
+  )
+  est <- suppressWarnings(EstimateSimulationParameters(
+    s$ppp, stat = "L", r_max = 5, n_r = 14, extra_scales = 1.5
+  ))
+  expect_length(est$extra_factors, 1)
+  expect_equal(est$extra_factors[[1]]$scale, 1.5)
+  expect_length(est$extra_factors[[1]]$loading, 2)
+  expect_true(is.finite(est$R[1, 2]))
+  expect_equal(est$min_dist, min(spatstat.geom::nndist(s$ppp)), tolerance = 1e-12)
+  expect_true(all(is.finite(CalculateSpatialStats(
+    s$ppp, stats = "L", cell_names = c("Type_1", "Type_2"),
+    r_max = 5, n_r = 14, params = est
+  )$theoretical)))
+  expect_null(suppressWarnings(EstimateSimulationParameters(
+    s$ppp, stat = "L", r_max = 5, n_r = 14
+  ))$extra_factors)
+  expect_error(EstimateSimulationParameters(
+    s$ppp, stat = "L", r_max = 5, n_r = 14, extra_scales = c(1, 1)
+  ), "duplicate")
+  expect_error(EstimateSimulationParameters(
+    s$ppp, stat = "L", r_max = 5, n_r = 14, extra_scales = 1,
+    extra_loading_bounds = c(1, -1)
+  ), "lower < upper")
+})
+
 test_that("GenerateCellTypeCores crops fields and is reproducible", {
   skip_on_cran()
   win <- spatstat.geom::owin(c(0, 20), c(0, 20))

@@ -11,3 +11,5 @@
   Features](https://fridleylab.github.io/scSpatialSIM/articles/a04_Extensions.md):
 - [Exact References and the Shiny
   Explorer](https://fridleylab.github.io/scSpatialSIM/articles/a05_Exact_References_and_Explorer.md):
+- [Estimating multi-scale parameters from
+  VectraPolarisData](https://fridleylab.github.io/scSpatialSIM/articles/vectra-workflow.md):

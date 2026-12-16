@@ -300,9 +300,14 @@ identical(a@`Spatial Files`, b@`Spatial Files`)
   generation expensive.
 - Hard-core thinning lowers the realized number of cells; resist the
   temptation to treat `n_cells` as exact when `min_dist` is used.
-- Extra multi-scale interactions are experimental and are not yet
-  estimated by
-  [`EstimateSimulationParameters()`](https://fridleylab.github.io/scSpatialSIM/reference/EstimateSimulationParameters.md).
+- `EstimateSimulationParameters(extra_scales = ...)` can estimate one
+  rank-one loading vector per user-chosen scale, keeping the base `R`
+  fixed and returning `extra_factors` and `R` for direct use in
+  simulation and theoretical curves. Estimating several scales jointly
+  from a single core is still a difficult, in-sample problem. The
+  observed minimum nearest-neighbour distance is also returned as
+  `min_dist`; applying it is opt-in through
+  [`GenerateCellTypes()`](https://fridleylab.github.io/scSpatialSIM/reference/GenerateCellTypes.md).
 - Multiple cores from one parent share the parent field and therefore
   estimate heterogeneity but are not independent replicates for Monte
   Carlo error.

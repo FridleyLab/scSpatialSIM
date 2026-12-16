@@ -33,6 +33,7 @@ univariately clustered use hotspot-exclusion detection from L(r)."></head><body>
     <li><a class="dropdown-item" href="../articles/a03_CellAttributes.html">Adding Continuous Cell Attributes</a></li>
     <li><a class="dropdown-item" href="../articles/a04_Extensions.html">Counts, Cores, and Experimental Multi-Scale Features</a></li>
     <li><a class="dropdown-item" href="../articles/a05_Exact_References_and_Explorer.html">Exact References and the Shiny Explorer</a></li>
+    <li><a class="dropdown-item" href="../articles/vectra-workflow.html">Estimating multi-scale parameters from VectraPolarisData</a></li>
   </ul></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -72,7 +73,9 @@ univariately clustered use hotspot-exclusion detection from L(r).</p>
 <span>  rho_threshold <span class="op">=</span> <span class="fl">0.12</span>,</span>
 <span>  stat <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"pcf"</span>, <span class="st">"K"</span>, <span class="st">"L"</span><span class="op">)</span>,</span>
 <span>  correction <span class="op">=</span> <span class="st">"trans"</span>,</span>
-<span>  use_cpp <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  use_cpp <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  extra_scales <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  extra_loading_bounds <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">2.5</span>, <span class="fl">2.5</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -128,13 +131,33 @@ side.</p></dd>
 <dt id="arg-use-cpp">use_cpp<a class="anchor" aria-label="anchor" href="#arg-use-cpp"></a></dt>
 <dd><p>Logical; use compiled L-curve quadrature when available.</p></dd>
 
+
+<dt id="arg-extra-scales">extra_scales<a class="anchor" aria-label="anchor" href="#arg-extra-scales"></a></dt>
+<dd><p>Optional numeric vector of user-chosen Gaussian
+correlation scales (in window units) for multi-scale covariance factors.
+When supplied, one rank-one <code>extra_factors</code> loading vector per scale
+is estimated jointly with <code>sigma</code> and <code>phi</code>, keeping the base
+correlation matrix <code>R</code> fixed at the base-model estimate. The selected
+<code>stat</code> is fitted across all unique univariate and bivariate curves,
+each normalized by its observed RMS. Scales are not automatically chosen
+and duplicate scales are not allowed.</p></dd>
+
+
+<dt id="arg-extra-loading-bounds">extra_loading_bounds<a class="anchor" aria-label="anchor" href="#arg-extra-loading-bounds"></a></dt>
+<dd><p>Length-2 finite numeric vector giving the lower
+and upper bounds for each estimated loading. Defaults to <code>c(-2.5, 2.5)</code>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A list with estimated <code>lambda</code> (rounded to 4 significant
 digits), <code>abundances</code>, <code>univar_strength</code>, <code>cluster_scale</code>,
-<code>shift_mat</code>, <code>cell_names</code>, empirical statistics, and the method
-used.</p>
+<code>shift_mat</code>, <code>R</code>, <code>cell_names</code>, <code>extra_factors</code>
+(<code>NULL</code> unless <code>extra_scales</code> is supplied), <code>min_dist</code>
+(observed minimum nearest-neighbour distance among all cells, or <code>NA</code>
+when fewer than two cells are present), empirical statistics, and the
+method used. <code>min_dist</code> is returned for the user to apply explicitly
+to <code><a href="GenerateCellTypes.html">GenerateCellTypes()</a></code>; it is not applied automatically.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

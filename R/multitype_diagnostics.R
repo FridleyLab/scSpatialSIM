@@ -527,11 +527,25 @@ CalculateL <- function(data, ...) CalculateSpatialStats(data, stats = "L", ...)
 #' @param correction Edge correction passed to spatstat; aliases such as
 #'   \code{"isot"} and \code{"best"} are supported.
 #' @param use_cpp Logical; use compiled L-curve quadrature when available.
+#' @param extra_scales Optional numeric vector of user-chosen Gaussian
+#'   correlation scales (in window units) for multi-scale covariance factors.
+#'   When supplied, one rank-one \code{extra_factors} loading vector per scale
+#'   is estimated jointly with \code{sigma} and \code{phi}, keeping the base
+#'   correlation matrix \code{R} fixed at the base-model estimate. The selected
+#'   \code{stat} is fitted across all unique univariate and bivariate curves,
+#'   each normalized by its observed RMS. Scales are not automatically chosen
+#'   and duplicate scales are not allowed.
+#' @param extra_loading_bounds Length-2 finite numeric vector giving the lower
+#'   and upper bounds for each estimated loading. Defaults to \code{c(-2.5, 2.5)}.
 #'
 #' @return A list with estimated \code{lambda} (rounded to 4 significant
 #'   digits), \code{abundances}, \code{univar_strength}, \code{cluster_scale},
-#'   \code{shift_mat}, \code{cell_names}, empirical statistics, and the method
-#'   used.
+#'   \code{shift_mat}, \code{R}, \code{cell_names}, \code{extra_factors}
+#'   (\code{NULL} unless \code{extra_scales} is supplied), \code{min_dist}
+#'   (observed minimum nearest-neighbour distance among all cells, or \code{NA}
+#'   when fewer than two cells are present), empirical statistics, and the
+#'   method used. \code{min_dist} is returned for the user to apply explicitly
+#'   to \code{GenerateCellTypes()}; it is not applied automatically.
 #'
 #' @export
 EstimateSimulationParameters <- function(data, foreground_types = NULL,
@@ -539,8 +553,14 @@ EstimateSimulationParameters <- function(data, foreground_types = NULL,
                                          win = NULL, r_max = NULL, n_r = 40,
                                          sig_threshold = 0.20, rho_threshold = 0.12,
                                          stat = c("pcf", "K", "L"),
-                                         correction = "trans", use_cpp = TRUE) {
+                                         correction = "trans", use_cpp = TRUE,
+                                         extra_scales = NULL,
+                                         extra_loading_bounds = c(-2.5, 2.5)) {
   stat <- match.arg(stat)
+  extra_scales <- .validate_extra_scales(extra_scales)
+  if (!is.null(extra_scales)) {
+    extra_loading_bounds <- .validate_loading_bounds(extra_loading_bounds)
+  }
   if (is.data.frame(data)) {
     if (!all(c("x", "y", "cell_type") %in% names(data))) stop("`data` must have x, y, cell_type.")
     if (is.null(win)) win <- spatstat.geom::owin(range(data$x), range(data$y))
@@ -550,6 +570,11 @@ EstimateSimulationParameters <- function(data, foreground_types = NULL,
     win <- spatstat.geom::Window(pp)
   } else {
     stop("`data` must be a ppp or data.frame.")
+  }
+  min_dist_hat <- if (spatstat.geom::npoints(pp) >= 2L) {
+    min(spatstat.geom::nndist(pp))
+  } else {
+    NA_real_
   }
   all_marks <- levels(spatstat.geom::marks(pp))
   if (is.null(foreground_types)) foreground_types <- setdiff(all_marks, background_label)
@@ -654,12 +679,30 @@ EstimateSimulationParameters <- function(data, foreground_types = NULL,
     }
   }
 
+  R_hat <- shift_to_cor(shift_hat)$R
+  extra_factors_hat <- NULL
+  if (!is.null(extra_scales)) {
+    extra_fit <- .fit_extra_factor_loadings(
+      pp = pp, foreground_types = foreground_types,
+      r_max = r_max, n_r = n_r, stat = stat, correction = correction,
+      sigma_start = sigma_hat, phi_start = phi_hat, R = R_hat,
+      extra_scales = extra_scales, loading_bounds = extra_loading_bounds
+    )
+    sigma_hat <- extra_fit$univar_strength
+    phi_hat <- extra_fit$cluster_scale
+    extra_factors_hat <- lapply(extra_fit$extra_factors, function(f) {
+      f$loading <- round(f$loading, 4)
+      f
+    })
+  }
+
   params <- list(
     cell_names = foreground_types,
     univar_strength = sigma_hat,
     cluster_scale = phi_hat,
-    R = shift_to_cor(shift_hat)$R
+    R = R_hat
   )
+  if (!is.null(extra_factors_hat)) params$extra_factors <- extra_factors_hat
   stats_df <- CalculateSpatialStats(pp, stats = stat, cell_names = foreground_types,
                                     r_max = r_max, n_r = n_r, params = params)
   list(
@@ -669,6 +712,9 @@ EstimateSimulationParameters <- function(data, foreground_types = NULL,
     univar_strength = round(sigma_hat, 3),
     cluster_scale = round(phi_hat, 3),
     shift_mat = shift_hat,
+    R = R_hat,
+    extra_factors = extra_factors_hat,
+    min_dist = min_dist_hat,
     cell_names = foreground_types,
     empirical_stats = stats_df,
     method = stat

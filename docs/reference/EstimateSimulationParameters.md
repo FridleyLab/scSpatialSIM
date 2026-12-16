@@ -21,7 +21,9 @@ EstimateSimulationParameters(
   rho_threshold = 0.12,
   stat = c("pcf", "K", "L"),
   correction = "trans",
-  use_cpp = TRUE
+  use_cpp = TRUE,
+  extra_scales = NULL,
+  extra_loading_bounds = c(-2.5, 2.5)
 )
 ```
 
@@ -72,8 +74,30 @@ EstimateSimulationParameters(
 
   Logical; use compiled L-curve quadrature when available.
 
+- extra_scales:
+
+  Optional numeric vector of user-chosen Gaussian correlation scales (in
+  window units) for multi-scale covariance factors. When supplied, one
+  rank-one `extra_factors` loading vector per scale is estimated jointly
+  with `sigma` and `phi`, keeping the base correlation matrix `R` fixed
+  at the base-model estimate. The selected `stat` is fitted across all
+  unique univariate and bivariate curves, each normalized by its
+  observed RMS. Scales are not automatically chosen and duplicate scales
+  are not allowed.
+
+- extra_loading_bounds:
+
+  Length-2 finite numeric vector giving the lower and upper bounds for
+  each estimated loading. Defaults to `c(-2.5, 2.5)`.
+
 ## Value
 
 A list with estimated `lambda` (rounded to 4 significant digits),
-`abundances`, `univar_strength`, `cluster_scale`, `shift_mat`,
-`cell_names`, empirical statistics, and the method used.
+`abundances`, `univar_strength`, `cluster_scale`, `shift_mat`, `R`,
+`cell_names`, `extra_factors` (`NULL` unless `extra_scales` is
+supplied), `min_dist` (observed minimum nearest-neighbour distance among
+all cells, or `NA` when fewer than two cells are present), empirical
+statistics, and the method used. `min_dist` is returned for the user to
+apply explicitly to
+[`GenerateCellTypes()`](https://fridleylab.github.io/scSpatialSIM/reference/GenerateCellTypes.md);
+it is not applied automatically.

@@ -65,7 +65,9 @@ Suggests:
     rmarkdown,
     testthat (>= 3.0.0),
     spatialTIME,
-    spdep
+    spdep,
+    VectraPolarisData,
+    SpatialExperiment
 VignetteBuilder: knitr
 License: MIT + file LICENSE
 Config/testthat/edition: 3

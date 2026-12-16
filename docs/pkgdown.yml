@@ -7,7 +7,8 @@ articles:
   a03_CellAttributes: a03_CellAttributes.html
   a04_Extensions: a04_Extensions.html
   a05_Exact_References_and_Explorer: a05_Exact_References_and_Explorer.html
-last_built: 2026-12-16T02:56Z
+  articles/vectra-workflow: vectra-workflow.html
+last_built: 2026-12-16T13:11Z
 urls:
   reference: https://fridleylab.github.io/scSpatialSIM/reference
   article: https://fridleylab.github.io/scSpatialSIM/articles
