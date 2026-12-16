@@ -65,6 +65,10 @@
 <li>Fixed <code>CreateSpatialList(multihit_action = "random")</code> for cells positive for more than two types.</li>
 <li>Fixed edge-correction alias handling for <code>isot</code>/<code>isotropic</code>, <code>trans</code>/<code>translate</code>, <code>none</code>, and <code>best</code> in spatial statistics and parameter estimation.</li>
 <li>Fixed independent-mode zero-<code>sigma</code> handling and post-label hard-core thinning.</li>
+<li>Fixed overwrite/default-parameter handling: <code>GenerateSpatialPattern(overwrite = TRUE)</code> resets valid default <code>CellTypes</code> parameters, <code><a href="../reference/GenerateCellTypes.html">GenerateCellTypes()</a></code> safely handles empty stored parameters, and overwrite checks also guard downstream content created from <code>base_pts</code>.</li>
+<li>Propagated <code>label_mode</code> into app and <code><a href="../reference/PlotSimulation.html">PlotSimulation()</a></code> theoretical targets, stored <code>R</code> in <code>CellTypes</code> parameters, corrected the simulation count in <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> when <code>store_grids = FALSE</code>, and made K/G plot curves use the documented theoretical residual.</li>
+<li>
+<code><a href="../reference/ExtractParameters.html">ExtractParameters()</a></code> and <code><a href="../reference/CalculateDensity.html">CalculateDensity()</a></code> now default to <code>steps = "All"</code>; invalid windows error cleanly, and unknown <code><a href="../reference/PlotSimulation.html">PlotSimulation()</a></code> types report a clear error.</li>
 <li>Added an online-only Vectra workflow article and a CRAN-compatible test suite.</li>
 <li>Updated copyright and maintainer metadata, and corrected <code>sf</code> usage in the cell-attributes vignette.</li>
 </ul></div>

@@ -66,6 +66,26 @@
   parameter estimation.
 - Fixed independent-mode zero-`sigma` handling and post-label hard-core
   thinning.
+- Fixed overwrite/default-parameter handling:
+  `GenerateSpatialPattern(overwrite = TRUE)` resets valid default
+  `CellTypes` parameters,
+  [`GenerateCellTypes()`](https://fridleylab.github.io/scSpatialSIM/reference/GenerateCellTypes.md)
+  safely handles empty stored parameters, and overwrite checks also
+  guard downstream content created from `base_pts`.
+- Propagated `label_mode` into app and
+  [`PlotSimulation()`](https://fridleylab.github.io/scSpatialSIM/reference/PlotSimulation.md)
+  theoretical targets, stored `R` in `CellTypes` parameters, corrected
+  the simulation count in
+  [`summary()`](https://rdrr.io/r/base/summary.html) when
+  `store_grids = FALSE`, and made K/G plot curves use the documented
+  theoretical residual.
+- [`ExtractParameters()`](https://fridleylab.github.io/scSpatialSIM/reference/ExtractParameters.md)
+  and
+  [`CalculateDensity()`](https://fridleylab.github.io/scSpatialSIM/reference/CalculateDensity.md)
+  now default to `steps = "All"`; invalid windows error cleanly, and
+  unknown
+  [`PlotSimulation()`](https://fridleylab.github.io/scSpatialSIM/reference/PlotSimulation.md)
+  types report a clear error.
 - Added an online-only Vectra workflow article and a CRAN-compatible
   test suite.
 - Updated copyright and maintainer metadata, and corrected `sf` usage in

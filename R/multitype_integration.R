@@ -223,7 +223,7 @@ GenerateCellTypes <- function(sim_object, lambda = NULL, abundances = NULL,
       n_cells <- attr(counts, "total_cells")
     }
   } else {
-    if (is.null(abundances)) abundances <- p$abundances
+    if (is.null(abundances) && length(p$abundances) > 0L) abundances <- p$abundances
     if (is.null(abundances)) stop("`abundances` is required unless `counts` is supplied.")
     K <- length(abundances)
   }
@@ -232,7 +232,11 @@ GenerateCellTypes <- function(sim_object, lambda = NULL, abundances = NULL,
     label_mode <- "independent"
     message("`abundances` sum to 1; using `label_mode = 'independent'` because exclusive mode requires a Background class.")
   }
-  if (is.null(lambda)) lambda <- if (is.finite(p$lambda)) p$lambda else 25
+  if (is.null(lambda)) {
+    p_lambda <- p$lambda
+    lambda <- if (is.numeric(p_lambda) && length(p_lambda) == 1L &&
+                   is.finite(p_lambda)) p_lambda else 25
+  }
   if (is.null(univar_strength)) {
     univar_strength <- if (length(p$univar_strength) == K) p$univar_strength else rep(0, K)
   }
@@ -249,9 +253,15 @@ GenerateCellTypes <- function(sim_object, lambda = NULL, abundances = NULL,
   if (is.null(cell_names)) {
     cell_names <- if (length(p$cell_names) == K) p$cell_names else paste0("Type_", seq_len(K))
   }
-  if (is.null(n_grid)) n_grid <- if (is.finite(p$n_grid)) p$n_grid else 128
+  if (is.null(n_grid)) {
+    p_n_grid <- p$n_grid
+    n_grid <- if (is.numeric(p_n_grid) && length(p_n_grid) == 1L &&
+                   is.finite(p_n_grid)) p_n_grid else 128
+  }
   if (is.null(hotspot_quantile)) {
-    hotspot_quantile <- if (is.finite(p$hotspot_quantile)) p$hotspot_quantile else 0.8
+    p_hotspot <- p$hotspot_quantile
+    hotspot_quantile <- if (is.numeric(p_hotspot) && length(p_hotspot) == 1L &&
+                            is.finite(p_hotspot)) p_hotspot else 0.8
   }
 
   extra_factors <- .normalize_extra_factors(extra_factors, K)
@@ -431,7 +441,7 @@ GenerateCellTypes <- function(sim_object, lambda = NULL, abundances = NULL,
       df[[cell_names[k]]] <- as.integer(sim$df$cell_type == cell_names[k])
     }
     sim_object@`Spatial Files`[[i]] <- df
-    grids[[i]] <- sim$prob_grids
+    grids[i] <- list(sim$prob_grids)
     cors[[i]] <- sim$cor_info
     realized[[i]] <- sim$realized_abundances
     caps[i] <- sim$cap_fraction
@@ -453,7 +463,7 @@ GenerateCellTypes <- function(sim_object, lambda = NULL, abundances = NULL,
         as.numeric(colMeans(sweep(counts_mat, 1, denom, "/")))
       },
       univar_strength = univar_strength, cluster_scale = cluster_scale,
-      shift_mat = shift_mat, cell_names = cell_names,
+      shift_mat = shift_mat, R = cors[[1]]$R, cell_names = cell_names,
       n_grid = n_grid, hotspot_quantile = hotspot_quantile,
       label_mode = label_mode, n_cells = n_cells_vec, counts = counts_mat,
       min_dist = min_dist, extra_shift_mat = extra_shift_mat,

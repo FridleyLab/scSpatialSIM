@@ -47,6 +47,17 @@
 - Fixed edge-correction alias handling for `isot`/`isotropic`, `trans`/`translate`,
   `none`, and `best` in spatial statistics and parameter estimation.
 - Fixed independent-mode zero-`sigma` handling and post-label hard-core thinning.
+- Fixed overwrite/default-parameter handling: `GenerateSpatialPattern(overwrite = TRUE)`
+  resets valid default `CellTypes` parameters, `GenerateCellTypes()` safely handles
+  empty stored parameters, and overwrite checks also guard downstream content
+  created from `base_pts`.
+- Propagated `label_mode` into app and `PlotSimulation()` theoretical targets,
+  stored `R` in `CellTypes` parameters, corrected the simulation count in
+  `summary()` when `store_grids = FALSE`, and made K/G plot curves use the
+  documented theoretical residual.
+- `ExtractParameters()` and `CalculateDensity()` now default to `steps = "All"`;
+  invalid windows error cleanly, and unknown `PlotSimulation()` types report a
+  clear error.
 - Added an online-only Vectra workflow article and a CRAN-compatible test suite.
 - Updated copyright and maintainer metadata, and corrected `sf` usage in the
   cell-attributes vignette.

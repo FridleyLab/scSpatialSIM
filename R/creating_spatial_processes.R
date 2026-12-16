@@ -31,13 +31,25 @@ GenerateSpatialPattern = function(sim_object, lambda = 25, ..., overwrite = FALS
   # stop conditions
   if(!methods::is(sim_object, "SpatSimObj")) stop("`sim_object` must be of class 'SpatSimObj'")
   if(is.null(lambda)) stop("Need an intensity in order to simulate points")
-  if(!is.empty(sim_object, "Patterns") & overwrite == FALSE) stop("Already have point patterns and `overwrite == FALSE`")
-  if(!is.empty(sim_object, "Patterns") & overwrite == TRUE) {
+  has_patterns <- !is.empty(sim_object, "Patterns")
+  has_downstream <- length(sim_object@`Spatial Files`) > 0L ||
+    length(sim_object@Tissue@`Simulated Kernels`) > 0L ||
+    length(sim_object@Holes@`Simulated Kernels`) > 0L ||
+    length(sim_object@CellTypes@`Probability Grids`) > 0L ||
+    length(sim_object@CellTypes@Correlation) > 0L ||
+    length(sim_object@CellTypes@Diagnostics) > 0L
+  if ((has_patterns || has_downstream) && overwrite == FALSE) {
+    stop("Already have point patterns or downstream simulation content and `overwrite == FALSE`")
+  }
+  if (has_patterns || has_downstream) {
     message("Overwriting existing point patterns and clearing downstream tissue, holes, cell types, and Spatial Files")
+    old_k <- length(sim_object@CellTypes@Parameters$cell_names)
+    if (!is.finite(old_k) || old_k < 1L) old_k <- 1L
     sim_object@`Spatial Files` <- list()
     sim_object@Tissue <- methods::new("Tissue1/Tissue2")
     sim_object@Holes <- methods::new("Holes")
-    sim_object@CellTypes <- methods::new("CellTypes")
+    sim_object@CellTypes <- methods::new("CellTypes",
+      Parameters = .default_cell_type_parameters(old_k))
   }
 
 

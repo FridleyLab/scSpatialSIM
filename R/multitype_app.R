@@ -264,7 +264,8 @@ multitype_app_compute_curves <- function(raw, statistic = "L", reference = "theo
   t0 <- proc.time()[["elapsed"]]
   R <- sims[[1]]$cor_info$R
   theory_params <- list(cell_names = cell_names, univar_strength = params$sigma,
-                        cluster_scale = params$phi, R = R)
+                        cluster_scale = params$phi, R = R,
+                        label_mode = params$label_mode)
   stat_list <- lapply(sims, function(s) {
     CalculateSpatialStats(
       s$ppp, stats = statistic, cell_names = cell_names,

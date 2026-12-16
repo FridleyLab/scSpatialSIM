@@ -1,7 +1,7 @@
 #' Get Simulation Parameters
 #'
 #' @param sim_object simulation object created with \code{\link{CreateSimulationObject}}
-#' @param steps which parameters to extract from the `SpatSimObj`
+#' @param steps which parameters to extract from the `SpatSimObj`. Defaults to `"All"`.
 #'
 #' @return a list of S3 class `SimParams` containing parameters stored in the `sim_object`
 #' @export
@@ -17,7 +17,7 @@
 #' sim_obj = CreateSimulationObject()
 #' # extract default parameters for the Tissue simulation step
 #' defs = ExtractParameters(sim_obj, "Tissue")
-ExtractParameters = function(sim_object, steps = NULL){
+ExtractParameters = function(sim_object, steps = "All"){
   if(!methods::is(sim_object, "SpatSimObj")) stop("`sim_object` must be of class 'SpatSimObj'")
   #slots with parameters
   slots = c('Tissue', 'Holes', 'CellTypes')

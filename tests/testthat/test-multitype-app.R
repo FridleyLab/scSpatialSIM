@@ -113,6 +113,19 @@ test_that("app simulation honours exact counts and independent-Cox labels", {
   expect_true(all(res_ind$curves$reference_used == "exact"))
 })
 
+test_that("independent zero-sigma hotspot pairs keep finite theoretical app curves", {
+  p_ind <- scSpatialSIM:::multitype_app_prepare_params(app_test_inputs(
+    labelMode = "independent", abund_1 = 50, abund_2 = 50,
+    sigma_1 = 1.1, sigma_2 = 0, shift_1_2 = 0.8
+  ))
+  expect_true(p_ind$valid)
+  res <- scSpatialSIM:::multitype_app_simulate(p_ind, "L", "theoretical")
+  expect_true(res$ok)
+  biv <- res$curves[res$curves$kind == "Bivariate", ]
+  expect_true(nrow(biv) > 0)
+  expect_true(all(is.finite(biv$theory)))
+})
+
 test_that("CSV import maps foreground types and chooses a matching label mode", {
   set.seed(31)
   dat <- data.frame(

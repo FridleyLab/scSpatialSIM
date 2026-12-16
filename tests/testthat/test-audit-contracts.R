@@ -97,12 +97,78 @@ test_that("overwrite and window updates cannot leave stale geometry", {
   )
   sim2 <- GenerateSpatialPattern(sim, lambda = 30, overwrite = TRUE, seed = 2)
   expect_equal(length(sim2@`Spatial Files`), 0)
-  expect_equal(length(sim2@CellTypes@Parameters), 0)
+  expect_false(length(sim2@CellTypes@Parameters) == 0)
+  expect_equal(length(sim2@CellTypes@Parameters$cell_names), 2)
   expect_true(length(sim2@Patterns[[1]]$x) > 0)
+  # The default restart workflow must work after overwrite clears downstream state.
+  sim2 <- GenerateCellTypes(sim2, lambda = 30, abundances = c(0.2, 0.1), seed = 1)
+  expect_true(nrow(sim2@`Spatial Files`[[1]]) > 0)
+  expect_true("cell_type" %in% names(sim2@`Spatial Files`[[1]]))
+  # A truly empty CellTypes slot (e.g. legacy object) must also fall back safely.
+  sim_empty <- CreateSimulationObject(sims = 1, cell_types = 2)
+  sim_empty <- GenerateSpatialPattern(sim_empty, lambda = 20, seed = 1)
+  sim_empty@CellTypes <- methods::new("CellTypes")
+  sim_empty <- GenerateCellTypes(sim_empty, lambda = 20,
+    abundances = c(0.2, 0.1), n_grid = 32, seed = 1)
+  expect_true(nrow(sim_empty@`Spatial Files`[[1]]) > 0)
+  # base_pts creates downstream files without Patterns; overwrite must still guard them.
+  sim_bp <- CreateSimulationObject(sims = 1, cell_types = 2)
+  base <- data.frame(x = stats::runif(40, 0, 10), y = stats::runif(40, 0, 10))
+  sim_bp <- GenerateCellTypes(sim_bp, base_pts = base,
+    abundances = c(0.2, 0.1), univar_strength = c(0, 0),
+    cluster_scale = c(1, 1), cell_names = c("A", "B"),
+    shift_mat = matrix(c(0, -1, -1, 0), 2, 2), n_grid = 32, seed = 1)
+  expect_equal(length(sim_bp@Patterns), 0)
+  expect_error(GenerateSpatialPattern(sim_bp, lambda = 10), "downstream")
+  sim_bp2 <- GenerateSpatialPattern(sim_bp, lambda = 10, overwrite = TRUE, seed = 1)
+  expect_equal(length(sim_bp2@`Spatial Files`), 0)
   fresh <- UpdateSimulationWindow(
     CreateSimulationObject(), spatstat.geom::owin(c(0, 5), c(0, 5))
   )
   expect_s4_class(fresh, "SpatSimObj")
+})
+
+test_that("stored parameters support theory and independent labels propagate to plots", {
+  sim <- CreateSimulationObject(sims = 1, cell_types = 2)
+  sim <- GenerateCellTypes(
+    sim, abundances = c(0.2, 0.1), univar_strength = c(1.1, 0),
+    cluster_scale = c(0.65, 0.65),
+    shift_mat = matrix(c(0, 0.8, 0.8, 0), 2, 2),
+    cell_names = c("A", "B"), n_grid = 64,
+    label_mode = "independent", seed = 1
+  )
+  expect_true(is.matrix(sim@CellTypes@Parameters$R))
+  expect_equal(sim@CellTypes@Parameters$label_mode, "independent")
+  direct <- suppressWarnings(CalculateSpatialStats(
+    sim@`Spatial Files`, stats = "L", r_max = 2, n_r = 8,
+    win = sim@Window, params = sim@CellTypes@Parameters
+  ))
+  biv <- direct[direct$kind == "Bivariate", ]
+  expect_true(nrow(biv) > 0)
+  expect_true(all(is.finite(biv$theoretical)))
+  p <- suppressWarnings(PlotSimulation(sim, which = 1, what = "L curves",
+                                       r_max = 2, n_r = 8))
+  expect_true(inherits(p, "ggplot"))
+  expect_true(all(is.finite(p$data$theoretical[p$data$kind == "Bivariate"])))
+  expect_equal(p$data$plot_y, p$data$diff)
+  pk <- suppressWarnings(PlotSimulation(sim, which = 1, what = "K curves",
+                                        r_max = 2, n_r = 8))
+  expect_equal(pk$data$plot_y, pk$data$diff)
+})
+
+test_that("simulation summaries, defaults, and validation are consistent", {
+  sim <- CreateSimulationObject(sims = 2, cell_types = 1)
+  sim <- GenerateCellTypes(sim, lambda = 20, abundances = 0.2,
+    univar_strength = 0, cluster_scale = 1, cell_names = "A",
+    n_grid = 32, store_grids = FALSE, seed = 1)
+  out <- capture.output(summary(sim))
+  expect_true(any(grepl("2 multitype simulations", out)))
+
+  expect_error(CreateSimulationObject(window = "not a window"), "owin")
+  obj <- CreateSimulationObject(cell_types = 2)
+  expect_named(ExtractParameters(obj), c("Tissue", "Holes", "CellTypes"))
+  expect_s4_class(suppressMessages(CalculateDensity(obj)), "SpatSimObj")
+  expect_error(PlotSimulation(obj, what = "not a plot"), "Unknown")
 })
 
 test_that("miscellaneous contract fixes behave as documented", {

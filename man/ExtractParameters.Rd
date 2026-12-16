@@ -4,12 +4,12 @@
 \alias{ExtractParameters}
 \title{Get Simulation Parameters}
 \usage{
-ExtractParameters(sim_object, steps = NULL)
+ExtractParameters(sim_object, steps = "All")
 }
 \arguments{
 \item{sim_object}{simulation object created with \code{\link{CreateSimulationObject}}}
 
-\item{steps}{which parameters to extract from the \code{SpatSimObj}}
+\item{steps}{which parameters to extract from the \code{SpatSimObj}. Defaults to \code{"All"}.}
 }
 \value{
 a list of S3 class \code{SimParams} containing parameters stored in the \code{sim_object}

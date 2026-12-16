@@ -62,7 +62,7 @@ PlotSimulation = function(sim_object, nrow = 1, ncol = 1, which = 1, what = "tis
     if(length(sim_object@`Spatial Files`) < which) stop("Need to simulate cells")
     if(!"cell_type" %in% colnames(sim_object@`Spatial Files`[[which]])) stop("Run GenerateCellTypes() first")
   } else {
-    stop("Please be patient while method is being updated")
+    stop("Unknown `what` value. See `?PlotSimulation` for supported plot types.")
   }
 
   if(what == "tissue heatmap"){
@@ -111,19 +111,23 @@ PlotSimulation = function(sim_object, nrow = 1, ncol = 1, which = 1, what = "tis
       ggplot2::coord_equal() + ggplot2::scale_fill_viridis_c() + ggplot2::theme_bw()
   } else if(what %in% c("K curves", "G curves", "L curves")){
     stat <- sub(" curves", "", what)
+    label_mode <- sim_object@CellTypes@Parameters$label_mode
+    if (is.null(label_mode)) label_mode <- "exclusive"
     params <- list(
       cell_names = sim_object@CellTypes@Parameters$cell_names,
       univar_strength = sim_object@CellTypes@Parameters$univar_strength,
       cluster_scale = sim_object@CellTypes@Parameters$cluster_scale,
       R = sim_object@CellTypes@Correlation[[1]]$R,
+      label_mode = label_mode,
       extra_shift_mat = sim_object@CellTypes@Parameters$extra_shift_mat,
       extra_scale = sim_object@CellTypes@Parameters$extra_scale,
       extra_factors = sim_object@CellTypes@Parameters$extra_factors
     )
     stats <- CalculateSpatialStats(sim_object@`Spatial Files`, stats = stat, r_max = r_max,
                                    n_r = n_r, win = sim_object@Window, params = params)
-    yvar <- if(stat %in% c("K", "G")) "clustering" else "diff"
-    stats$plot_y <- stats[[yvar]]
+    # Plot the residual against the available theoretical curve. For G the
+    # theoretical column is the CSR reference; for K and L it is the model curve.
+    stats$plot_y <- stats$diff
     ggplot2::ggplot(stats, ggplot2::aes(x = r, y = plot_y, colour = kind)) +
       ggplot2::geom_hline(yintercept = 0, linetype = "dashed") +
       ggplot2::geom_line() + ggplot2::facet_wrap(~pair, scales = "free_y") +

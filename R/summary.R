@@ -14,7 +14,12 @@ summary.SpatSimObj <- function(object, ...){
   t_kernels = length(object@Tissue@`Simulated Kernels`)
   h_kernels = length(object@Holes@`Simulated Kernels`)
   m_types = length(object@CellTypes@Parameters$cell_names)
-  m_sims = length(object@CellTypes@`Probability Grids`)
+  m_sims = if (length(object@CellTypes@`Probability Grids`) > 0L ||
+               length(object@CellTypes@Diagnostics) > 0L) {
+    as.integer(object@Sims)
+  } else {
+    0L
+  }
 
   cat("Spatial Simulation object for", nsim,"simulated images. Currently, there are:\n")
   cat(paste0("\tWindow: x (", win[1], ",", win[2], "); y (", win[3], ",", win[4],")\n"), sep="")

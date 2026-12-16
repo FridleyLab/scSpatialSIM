@@ -68,26 +68,39 @@ CreateSimulationObject = function(window = NULL,
   if(is.null(cell_types) || cell_types < 1){ stop("`cell_types` must be >= 1.") }
   cell_types = as.integer(cell_types)
 
-  if(!methods::is(window, "owin")){
-    sims = length(window)
+  if (!inherits(window, "owin") && !methods::is(window, "owin")) {
+    stop("`window` must be an object of class 'owin'.")
   }
 
   datClass = methods::new("SpatSimObj", Window = window, Sims = sims)
+  datClass@CellTypes = methods::new("CellTypes",
+    Parameters = .default_cell_type_parameters(cell_types))
+  return(datClass)
+}
+
+.default_cell_type_parameters <- function(cell_types = 1L, R = NULL,
+                                          label_mode = "exclusive") {
+  cell_types <- as.integer(cell_types)
+  if (length(cell_types) != 1L || is.na(cell_types) || cell_types < 1L) {
+    cell_types <- 1L
+  }
+  if (is.null(R)) R <- diag(cell_types)
   shift <- matrix(-1, cell_types, cell_types)
   diag(shift) <- 0
-  datClass@CellTypes = methods::new("CellTypes", Parameters = list(
+  list(
     lambda = NA_real_,
     abundances = rep(0.5 / cell_types, cell_types),
     univar_strength = rep(0, cell_types),
     cluster_scale = rep(1, cell_types),
     shift_mat = shift,
+    R = R,
+    label_mode = label_mode,
     cell_names = paste0("Type_", seq_len(cell_types)),
     n_grid = 128,
     hotspot_quantile = 0.8,
     x_grid = NULL,
     y_grid = NULL
-  ))
-  return(datClass)
+  )
 }
 
 

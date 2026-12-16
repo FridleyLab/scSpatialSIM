@@ -6,7 +6,7 @@
 \usage{
 CalculateDensity(
   sim_object,
-  steps = NULL,
+  steps = "All",
   which = "all",
   step_size = 1,
   cores = 1
@@ -15,7 +15,7 @@ CalculateDensity(
 \arguments{
 \item{sim_object}{object created with \code{CreateSimulationObject}}
 
-\item{steps}{which simulation steps to compute heatmaps for (Tissue, Holes, or All)}
+\item{steps}{which simulation steps to compute heatmaps for (Tissue, Holes, or All). Defaults to \code{"All"}.}
 
 \item{which}{which simulation to compute it for}
 

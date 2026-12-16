@@ -6,7 +6,7 @@
 #' \code{store_grids = TRUE}.
 #'
 #' @param sim_object object created with `CreateSimulationObject`
-#' @param steps which simulation steps to compute heatmaps for (Tissue, Holes, or All)
+#' @param steps which simulation steps to compute heatmaps for (Tissue, Holes, or All). Defaults to `"All"`.
 #' @param which which simulation to compute it for
 #' @param step_size resolution of heatmap
 #' @param cores number of cpu cores
@@ -14,7 +14,7 @@
 #' @return a new `SpatSimObj` with probability densities calculated
 #' @export
 #'
-CalculateDensity = function(sim_object, steps = NULL, which = "all", step_size = 1, cores = 1){
+CalculateDensity = function(sim_object, steps = "All", which = "all", step_size = 1, cores = 1){
   if(!methods::is(sim_object, "SpatSimObj")) stop("`sim_object` must be of class 'SpatSimObj'")
   slots = c('Tissue', 'Holes')
   step_adj = sapply(steps, function(x){

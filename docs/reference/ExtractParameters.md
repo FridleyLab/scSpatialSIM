@@ -5,7 +5,7 @@ Get Simulation Parameters
 ## Usage
 
 ``` r
-ExtractParameters(sim_object, steps = NULL)
+ExtractParameters(sim_object, steps = "All")
 ```
 
 ## Arguments
@@ -17,7 +17,8 @@ ExtractParameters(sim_object, steps = NULL)
 
 - steps:
 
-  which parameters to extract from the `SpatSimObj`
+  which parameters to extract from the `SpatSimObj`. Defaults to
+  `"All"`.
 
 ## Value
 

@@ -11,7 +11,7 @@ when `store_grids = TRUE`.
 ``` r
 CalculateDensity(
   sim_object,
-  steps = NULL,
+  steps = "All",
   which = "all",
   step_size = 1,
   cores = 1
@@ -26,7 +26,8 @@ CalculateDensity(
 
 - steps:
 
-  which simulation steps to compute heatmaps for (Tissue, Holes, or All)
+  which simulation steps to compute heatmaps for (Tissue, Holes, or
+  All). Defaults to `"All"`.
 
 - which:
 
