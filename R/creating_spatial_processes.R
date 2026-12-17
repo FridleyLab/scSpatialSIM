@@ -5,7 +5,7 @@
 #' @param sim_object A 'SpatSimObj' containing a window.
 #' @param lambda The intensity of the point pattern Default is 25.
 #' @param ... Additional arguments passed to 'rpoispp'.
-#' @param overwrite boolean indicating whether or not to replace point patterns if they exist in object
+#' @param overwrite boolean indicating whether or not to replace point patterns if they exist in object. When \code{TRUE}, existing downstream tissue, holes, cell types, and \code{Spatial Files} are cleared.
 #' @param gridded boolean value to whether or not simulate the point pattern in a grid. See details for more.
 #' @param grid_shift the amount to move alternative columns down when gridded; between -0.5 and 0.5
 #'
@@ -19,6 +19,10 @@
 #'  technologies such as visium, where rather than like cell being randomly distributed in a sample, the spots where
 #'  data is measured is evenly spaced.
 #'
+#'  When \code{overwrite = TRUE}, existing \code{Patterns} are replaced and
+#'  downstream \code{Tissue}, \code{Holes}, \code{CellTypes}, and
+#'  \code{Spatial Files} content is cleared so stale geometry cannot be reused.
+#'
 #' @export
 #' @examples
 #' sim_object <- CreateSimulationObject()
@@ -27,8 +31,26 @@ GenerateSpatialPattern = function(sim_object, lambda = 25, ..., overwrite = FALS
   # stop conditions
   if(!methods::is(sim_object, "SpatSimObj")) stop("`sim_object` must be of class 'SpatSimObj'")
   if(is.null(lambda)) stop("Need an intensity in order to simulate points")
-  if(!is.empty(sim_object, "Patterns") & overwrite == FALSE) stop("Already have point patterns and `overwrite == FALSE`")
-  if(!is.empty(sim_object, "Patterns") & overwrite == TRUE) message("Overwriting existing point patterns")
+  has_patterns <- !is.empty(sim_object, "Patterns")
+  has_downstream <- length(sim_object@`Spatial Files`) > 0L ||
+    length(sim_object@Tissue@`Simulated Kernels`) > 0L ||
+    length(sim_object@Holes@`Simulated Kernels`) > 0L ||
+    length(sim_object@CellTypes@`Probability Grids`) > 0L ||
+    length(sim_object@CellTypes@Correlation) > 0L ||
+    length(sim_object@CellTypes@Diagnostics) > 0L
+  if ((has_patterns || has_downstream) && overwrite == FALSE) {
+    stop("Already have point patterns or downstream simulation content and `overwrite == FALSE`")
+  }
+  if (has_patterns || has_downstream) {
+    message("Overwriting existing point patterns and clearing downstream tissue, holes, cell types, and Spatial Files")
+    old_k <- length(sim_object@CellTypes@Parameters$cell_names)
+    if (!is.finite(old_k) || old_k < 1L) old_k <- 1L
+    sim_object@`Spatial Files` <- list()
+    sim_object@Tissue <- methods::new("Tissue1/Tissue2")
+    sim_object@Holes <- methods::new("Holes")
+    sim_object@CellTypes <- methods::new("CellTypes",
+      Parameters = .default_cell_type_parameters(old_k))
+  }
 
 
   window = sim_object@Window
@@ -64,7 +86,10 @@ GenerateSpatialPattern = function(sim_object, lambda = 25, ..., overwrite = FALS
     spatial_dfs = lapply(seq(sims), function(hld){
       sp_df = data.frame(x = new_raw_df$x + min(window$xrange),
                          y = new_raw_df$y + min(window$yrange))
-      return(sp_df)
+      # For non-rectangular windows (e.g. circular TMA cores), keep only grid
+      # locations inside the window.
+      keep <- spatstat.geom::inside.owin(sp_df$x, sp_df$y, window)
+      return(sp_df[keep, , drop = FALSE])
     })
   } else {
     spatial_dfs = lapply(seq(sims), function(hld){

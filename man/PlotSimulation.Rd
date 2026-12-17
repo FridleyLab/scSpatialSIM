@@ -9,7 +9,10 @@ PlotSimulation(
   nrow = 1,
   ncol = 1,
   which = 1,
-  what = "tissue heatmap"
+  what = "tissue heatmap",
+  theoretical = FALSE,
+  r_max = NULL,
+  n_r = 50
 )
 }
 \arguments{
@@ -21,34 +24,33 @@ PlotSimulation(
 
 \item{which}{Index of the elements of the SpatSimObj to be plotted}
 
-\item{what}{What to plot ("tissue heatmap", "hole heatmap", or "whole core")}
+\item{what}{What to plot: "tissue heatmap", "hole heatmap",
+"tissue points", "hole points", "tissue hole points", "whole core",
+"multitype points", "multitype heatmap", "K curves", "G curves", or
+"L curves".}
+
+\item{theoretical}{Logical; retained for backward compatibility.}
+
+\item{r_max}{Optional maximum radius for K/G/L curves.}
+
+\item{n_r}{Number of radii for K/G/L curves.}
 }
 \value{
 A plot or a grid of plots, depending on the input arguments
 }
 \description{
-Plot different aspects of a SpatSimObj
+Plot different aspects of a SpatSimObj, including multitype cell maps,
+probability heatmaps, and K/G/L diagnostic curves.
 }
 \details{
-The \code{PlotSimulation} function is used to plot different aspects of a SpatSimObj
-The function takes a \code{sim_object} as its first argument, which should be an object of class
-"Spatial Simulation Object". The function can then be used to plot different aspects of the
-simulation, such as heatmaps of the tissue or holes, or a plot of the whole core with assigned cells colored by type.
-
-When \code{what} is set to "tissue heatmap" or "hole heatmap", the function will plot heatmaps of
-the specified tissue or hole. When \code{what} is set to "whole core", the function will plot the
-entire core with assigned cells colored by type. Only a single element of the \code{sim_object} can
-be plotted when \code{what} is set to "whole core". \code{what} equal to "tissue points", "hole points", or
-"tissue hole points" will result in a point plot of the respective assignments on points.
-
-When more than one plot is made, \code{nrow} and \code{ncol} can be used to specify the number of rows
-and columns of the plot grid, respectively.
+For multitype plots, \code{which} selects the simulation and the
+\code{CellTypes} slot must have been populated by
+\code{\link{GenerateCellTypes}}. For \verb{whole core}, a single
+spatial file can be plotted at a time.
 }
 \examples{
-# create a SpatSimObj
-sim_object <- CreateSimulationObject()
+sim_object <- CreateSimulationObject(sims = 2, cell_types = 1)
 sim_object = GenerateSpatialPattern(sim_object)
 sim_object = GenerateTissue(sim_object, density_heatmap = TRUE, step_size = 1, cores = 1)
-# plot a heatmap of tissue 1
 PlotSimulation(sim_object, which = 1, what = "tissue heatmap")
 }

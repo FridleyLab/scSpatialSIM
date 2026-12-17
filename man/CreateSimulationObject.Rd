@@ -48,7 +48,8 @@ The \code{SpatSimObj} is composed of the following classes:
 \itemize{
 \item A \code{Window} object of class \code{owin}.
 \item An integer \code{Sims} specifying the number of simulations to perform.
-\item A list of \code{Cells} of class \code{Cell}.
+\item A \code{CellTypes} object holding cell-type simulation parameters,
+probability grids, correlation information, and diagnostics.
 \item A \code{Tissue} object of class \code{Tissue1/Tissue2}, representing the Tissue1/Tissue2 components of the simulation.
 \item A \code{Holes} object of class \code{Holes}, representing holes in the simulation.
 \item A list of \code{Spatial Files} containing any spatial data associated with the simulation.

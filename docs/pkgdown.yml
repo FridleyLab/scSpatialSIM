@@ -1,8 +1,14 @@
-pandoc: '3.2'
-pkgdown: 2.1.1
+pandoc: 3.9.0.2
+pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
   a01_Introduction: a01_Introduction.html
   a02_Using_with_spatialTIME: a02_Using_with_spatialTIME.html
   a03_CellAttributes: a03_CellAttributes.html
-last_built: 2025-04-28T18:48Z
+  a04_Extensions: a04_Extensions.html
+  a05_Exact_References_and_Explorer: a05_Exact_References_and_Explorer.html
+  articles/vectra-workflow: vectra-workflow.html
+last_built: 2026-12-16T19:01Z
+urls:
+  reference: https://fridleylab.github.io/scSpatialSIM/reference
+  article: https://fridleylab.github.io/scSpatialSIM/articles

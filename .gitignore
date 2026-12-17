@@ -6,3 +6,7 @@ man/hello.Rd
 inst/doc
 renv
 .Rprofile
+src/*.o
+src/*.so
+src/*.dll
+src/*.dSYM

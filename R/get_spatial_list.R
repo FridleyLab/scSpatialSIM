@@ -17,28 +17,29 @@ CreateSpatialList =  function(sim_object, single_df = FALSE, multihit_action = "
   #require(dplyr)
   if(!methods::is(sim_object, "SpatSimObj")) stop("`sim_object` must be of class 'SpatSimObj'")
 
-  if(is.null(sim_object@`Spatial Files`)){
+  if(length(sim_object@`Spatial Files`) == 0){
     stop("There are no 'Spatial Files' associated with this 'SpatSimObj'")
   }
 
-  if(length(multihit_action) != 1 &
-     multihit_action %notin% c('random', 'drop', 'keep'))
+  if(length(multihit_action) != 1 |
+     !(multihit_action %in% c('random', 'drop', 'keep')))
     stop("`multihit_action` should be appropriate single element string")
 
   # Make a copy of the `Spatial Files` slot to avoid changing the original object
   spatial_files <- sim_object@`Spatial Files`
   #get cell numbers
-  assignment_cols <- grep("Cell", colnames(sim_object@`Spatial Files`[[1]]), value = T) %>%
-    grep("Prob", ., value = T, invert = T)
+  assignment_cols <- grep("^Cell [0-9]+ Assignment$", colnames(sim_object@`Spatial Files`[[1]]), value = TRUE)
 
   spatial_files = pbmcapply::pbmclapply(seq_along(spatial_files), function(i){
     # Remove probability columns
     tmp_dat <- dplyr::select(spatial_files[[i]], -dplyr::contains("Probability"))
 
     # Replace "Positive" with 1 and "Negative" with 0 in assignment columns
-    tmp_dat[, assignment_cols] <-
-      lapply(tmp_dat[, assignment_cols],function(x) ifelse(x == "Positive", 1, 0)) %>%
-      unlist()
+    for (col in assignment_cols) {
+      if (is.character(tmp_dat[[col]])) {
+        tmp_dat[[col]] <- ifelse(tmp_dat[[col]] == "Positive", 1, 0)
+      }
+    }
     #return data
     return(tmp_dat)
   }, mc.cores = 1)

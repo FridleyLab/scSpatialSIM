@@ -27,7 +27,8 @@
 #' \itemize{
 #'  \item A \code{Window} object of class \code{owin}.
 #'  \item An integer \code{Sims} specifying the number of simulations to perform.
-#'  \item A list of \code{Cells} of class \code{Cell}.
+#'  \item A \code{CellTypes} object holding cell-type simulation parameters,
+#'  probability grids, correlation information, and diagnostics.
 #'  \item A \code{Tissue} object of class \code{Tissue1/Tissue2}, representing the Tissue1/Tissue2 components of the simulation.
 #'  \item A \code{Holes} object of class \code{Holes}, representing holes in the simulation.
 #'  \item A list of \code{Spatial Files} containing any spatial data associated with the simulation.
@@ -64,14 +65,42 @@ CreateSimulationObject = function(window = NULL,
     sims = 3
   }
 
-  if(!methods::is(window, "owin")){
-    sims = length(window)
+  if(is.null(cell_types) || cell_types < 1){ stop("`cell_types` must be >= 1.") }
+  cell_types = as.integer(cell_types)
+
+  if (!inherits(window, "owin") && !methods::is(window, "owin")) {
+    stop("`window` must be an object of class 'owin'.")
   }
 
   datClass = methods::new("SpatSimObj", Window = window, Sims = sims)
-  c_list = lapply(seq(cell_types), function(x) methods::new("Cell"))
-  datClass@Cells = c_list
+  datClass@CellTypes = methods::new("CellTypes",
+    Parameters = .default_cell_type_parameters(cell_types))
   return(datClass)
+}
+
+.default_cell_type_parameters <- function(cell_types = 1L, R = NULL,
+                                          label_mode = "exclusive") {
+  cell_types <- as.integer(cell_types)
+  if (length(cell_types) != 1L || is.na(cell_types) || cell_types < 1L) {
+    cell_types <- 1L
+  }
+  if (is.null(R)) R <- diag(cell_types)
+  shift <- matrix(-1, cell_types, cell_types)
+  diag(shift) <- 0
+  list(
+    lambda = NA_real_,
+    abundances = rep(0.5 / cell_types, cell_types),
+    univar_strength = rep(0, cell_types),
+    cluster_scale = rep(1, cell_types),
+    shift_mat = shift,
+    R = R,
+    label_mode = label_mode,
+    cell_names = paste0("Type_", seq_len(cell_types)),
+    n_grid = 128,
+    hotspot_quantile = 0.8,
+    x_grid = NULL,
+    y_grid = NULL
+  )
 }
 
 
@@ -105,15 +134,17 @@ prototype = list(
   `Density Grids` = list()
 ))
 
-setClass("Cell", slots = list(
+setClass("CellTypes", slots = list(
   Parameters = "list",
-  `Simulated Kernels` = "list",
-  `Density Grids` = "list"
+  `Probability Grids` = "list",
+  Correlation = "list",
+  Diagnostics = "list"
 ),
 prototype = list(
-  Parameters = list(k = 10, xmin = 0, xmax = 10, ymin = 0, ymax = 10, sdmin = 1/2, sdmax = 2, probs = c(0, 1)),
-  `Simulated Kernels` = list(),
-  `Density Grids` = list()
+  Parameters = list(),
+  `Probability Grids` = list(),
+  Correlation = list(),
+  Diagnostics = list()
 ))
 
 setClass("owin", slots = list(
@@ -129,8 +160,6 @@ setClass("SpatSimObj", slots = list(
   Patterns = "list",
   `Tissue` = "Tissue1/Tissue2",
   Holes = "Holes",
-  Cells = "list",
+  CellTypes = "CellTypes",
   `Spatial Files` = "list"
 ))
-
-

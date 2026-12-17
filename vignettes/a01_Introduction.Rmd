@@ -25,15 +25,15 @@ In order to understand the cell contexture of a pathology, researchers can emplo
 
 ### Simulating
 
-In order to compare metrics for describing point patterns, we have developed this simulation package: `{scSpatialSIM}`. The main basis of the package is using Gaussian kernels to assign different characteristics to the underlying spatial point pattern. A Gaussian kernel is described in 3 different ways in our package: kernel's center, standard deviation in the x-direction and standard deviation in the y-direction. There are *k* kernel means or centers in the point pattern which each has these descriptors. With the kernels for a spatial point pattern described and locations of points, the kernels can be used to give a probability to the points - closer to the center *k* the greater the probability for what the kernel is describing and farther away from any *k* center the lower the probability.
+In order to compare metrics for describing point patterns, we have developed this simulation package: `{scSpatialSIM}`. Tissue regions and holes are generated with Gaussian kernels, while cell phenotypes are generated with a multivariate log-Gaussian Cox process (M-LGCP). In the kernel components, a Gaussian kernel is described by a center, a standard deviation in the x-direction, and a standard deviation in the y-direction. For the cell-type component, each cell type has a univariate clustering strength (`univar_strength`), a clustering scale (`cluster_scale`), and pairwise interactions (`shift_mat`), with marginal abundances matched explicitly.
 
-Having probabilities that range from 0 to 1 assumes kernel centers are 'hot' for the tissue/cell phenotype/hole, but in reality this is not always the case. Due to the inherent noise that we see with tissues at the cell level, we have provided the ability to limit the kernel center probability and increase the background probability. In addition to this making the simulations more realistic, this also allows for abundance control for cell phenotypes (lower max probability lower abundance).
+The M-LGCP produces a continuous intensity surface for each cell type from correlated Gaussian random fields. Labels are assigned exclusively (one label per cell, including an explicit Background class), and a calibration step matches the requested marginal abundances. This avoids the old kernel/Dirichlet cell-type model, including its boundary artifact for segregated cell types.
 
 ## Using `scSpatialSIM`
 
-The process of simulating cell type data was streamlined in a similar way to what one thinks of when thinking of real data. First, an S4 `SpatSimObj` object is initialized with all the slots that are needed to proceed through the whole simulation process. Slots inside are for kernels that describe tissue, holes, cell phenotypes, the simulation window, and a tabular format of them. With the `SpatialSimulationObject()` ready, the point patterns can be simulated (these point patterns act as a 'master' for the next parts). The point pattern as it is is similar to an extracellular matrix that just has places for cells to go but no identity for the cells. Thinking more broadly, we need to create tissue regions for our images which is designated as either tissue 1 and tissue 2 (can be interpreted as tumor or stroma). Separately, cell phenotypes can be assigned to each cell. This is all done with separate kernels for each step which allows for high customization and fine tuning of the simulated samples and the spatial contexture. If parameters are changed from the initialized values, then they will be stored in the object so in the future they can be referred to again.
+The process of simulating cell type data was streamlined in a similar way to what one thinks of when thinking of real data. First, an S4 `SpatSimObj` object is initialized with all the slots that are needed to proceed through the whole simulation process. Slots inside hold the simulation window, tissue and hole kernels, multitype parameters, and the tabular spatial files. With the `CreateSimulationObject()` ready, the base point patterns can be simulated (these act as a 'master' for the next parts). The point pattern has places for cells but no identity yet. We then create tissue regions (tissue 1 and tissue 2, interpretable as tumor and stroma) and optionally holes. Finally, cell phenotypes are assigned by the multitype engine. If parameters are changed from the initialized values, they are stored in the object for later inspection.
 
-Spatial statistics are usually interested in the amount of clustering points with a single mark type have. For example, it has been shown that [high abundance but low clustering of cytotoxic T cells is associated with better overall survival than missing cytotoxic T cells in high grade serous ovarian cancer tumors](https://doi.org/10.1371/journal.pcbi.1009900). There are also instances that colocalization of 2 difference cell types might be of interest such as T cell and B cells in tumors. With `{scSpatialSIM}`, we provide methods to perform both of these spatial point patterns. Input parameters dictate the layout of a first cell type. In the case where more than one cell type is wanted, a shift value is taken which uses the same kernel as the first cell type (`shift = 0`) for strong colocalization or moved the first cell types' kernel towards Dirichlet vertices (`shift = 1`) for segregation.
+Spatial statistics are usually interested in the amount of clustering points with a single mark type have. For example, it has been shown that [high abundance but low clustering of cytotoxic T cells is associated with better overall survival than missing cytotoxic T cells in high grade serous ovarian cancer tumors](https://doi.org/10.1371/journal.pcbi.1009900). There are also instances that colocalization of 2 different cell types might be of interest such as T cell and B cells in tumors. With `{scSpatialSIM}`, the multitype engine supports both univariate clustering and pairwise colocalization/segregation. Univariate clustering is controlled by `univar_strength` (0 = no clustering) and `cluster_scale`; pairwise relationships are controlled by `shift_mat`, where values below 0 (including -1) mean independence, 0 means strongest colocalization, 0.5 means independence, and 1 means strongest segregation.
 
 ### Univariate Simulation
 
@@ -108,17 +108,26 @@ Let's see how the kernels for holes look. The center of the holes have the highe
 PlotSimulation(sim_object, which = 1:8, ncol = 2, nrow = 2, what = "hole heatmap")
 ```
 
-Next thing for us to do is to simulate the positivity of cells for a phenotype using `GenerateCellPositivity()`. Just like holes and the tissue, there are boundaries which the simulated positive cells will fall in which are stored in the parameters. This is helpful for going back and seeing what was done. However here, there are 2 different parameters that help set the abundance (`probs`) and, in the case of multiple cell types, how related those cell types are (`shift`). 
+Next we assign cell phenotypes with `GenerateCellTypes()`. The `abundances` argument sets the target foreground proportions. Labels are assigned exclusively, so an explicit Background class absorbs the remaining cells. The requested marginal abundances are matched by a calibration step, and the realized abundances and capping diagnostics are stored in the object.
 
-The `probs` parameter is used to scale the probabilities for the cell type where the first number is away from kernel peaks and the second is the maximum probability for a cell. For higher abundance, the maximum probability can be set higher and even increase the minimum probability. An issue with doing this on point patterns that have multiple cell types is that they are not entirely informed of one another when assigning cell types. B cells and T cells are distinct phenotypes and therefore one cell *shouldn't* be positive for both. What we do, is use the probability with the Bernoulli distribution so there's a chance a single cell will be positive for 2 cell types, even if the max probability is 0.1.
+This single-type example uses `cell_types = 1` and the same `GenerateCellTypes()` function as the multitype examples; there is no separate Gaussian-kernel cell-type path. The difference is only that `K = 1`, so `shift_mat` is irrelevant.
 
-For univariate clustering, smaller standard deviations and higher probability range will increase the amount of clustering. Large standard deviations and low probabilities will make the clustering metrics low. For univariate cell simulation, the `shift` metric does nothing. The similarity of 2 or more cell types is controlled by the `shift` value. A `shift = 0` will use the same kernel used for probabilities of Cell Type 1 for the other cell types, and `shift = 1` will move Cell Type 1 kernel so that cells are segregated (with noise) to Dirichlet vertices when 3 or more kernel centers are used.
+The two univariate parameters are easy to confuse, so it is worth being explicit about what they do:
+
+- `cluster_scale` (`phi`) is the **cluster size/scale**, in the units of the simulation window. It is the spatial correlation length of the random field, so it controls how wide the hot and cold regions are. Larger `phi` gives broader, smoother patches; smaller `phi` gives finer, more fragmented patches. It is isotropic, and it is the closest analogue to the standard deviation of a Gaussian kernel in the old cell-type model.
+- `univar_strength` (`sigma`) is the **clustering strength/contrast**, not a probability. A clustered type receives an intensity multiplier `exp(sigma * Z)`, where `Z` is a standardized random field. `sigma = 0` means no univariate clustering (spatial randomness apart from abundance), and larger `sigma` means cells concentrate more strongly in the hottest parts of the field and leave emptier gaps elsewhere. `sigma = 1` does **not** mean “all cells at the center are positive”; as a rough guide, for a typical hot region versus a cold region (roughly one standard deviation above and below average) `sigma = 1` makes the hot region about 7 times more likely per cell, and `sigma = 2` about 55 times more likely. The absolute probability at a hotspot center still depends on the target abundance.
+- Holding abundance fixed, the two interact: increasing `phi` spreads the same clustered cells over larger, more diffuse areas; increasing `sigma` squeezes the same cells into denser cores with emptier surroundings, making clusters look tighter and sharper even when `phi` is unchanged. If `sigma = 0`, `phi` has no visible effect on that type's placement.
+
+The new engine does not place a fixed number of kernel centers like the old `k`; clusters emerge from the random field, so there is no direct one-to-one map from the old `k`/`sd.x`/`sd.y` controls. Use `phi` for the cluster scale and `sigma` for how pronounced the clustering is. The `shift_mat` argument controls pairwise relationships and is not used for a single cell type.
 
 ```{r}
-sim_object = GenerateCellPositivity(sim_object, k = 4,
-                                    sdmin = 3, sdmax = 5,
-                                    density_heatmap = T, step_size = 0.1, cores = 1, probs = c(0.0, 0.1),
-                                    shift = 1)
+sim_object = GenerateCellTypes(sim_object,
+                                      abundances = 0.1,
+                                      univar_strength = 1.2,
+                                      cluster_scale = 1.0,
+                                      cell_names = "Tumor",
+                                      n_grid = 128,
+                                      seed = 333)
 summary(sim_object)
 ```
 
@@ -130,7 +139,7 @@ PlotSimulation(sim_object, which = 1, what = "whole core")
 
 ### Bivariate Simulation
 
-The process for 2 or more cell types is essentially the same as for a single cell type with the addition of the `shift` value when simulating the cell types. Lets create another `SpatSimObj` to get to the phenotype simulating step with `GenerateCellPositivity()`. A great feature of `{scSpatialSIM}` is that it works nicely with `{magrittr}` and the pipe function to immediately pass output from one function to the next.
+The process for 2 or more cell types is the same, with the addition of a symmetric `shift_mat` and a vector of `abundances`. Let's create another `SpatSimObj` and get to the phenotype step. A great feature of `{scSpatialSIM}` is that it works nicely with `{magrittr}` and the pipe function to immediately pass output from one function to the next.
 
 ```{r}
 #set seed
@@ -143,31 +152,41 @@ bivariate_sim = CreateSimulationObject(sims = 5, cell_types = 2) %>%
   GenerateTissue(density_heatmap = T, step_size = 0.1, cores = 1)
 ```
 
-As previously mentioned, we can specify a `shift` values of 0 to use the same kernel for both cell types which will assign them in such a way that will be identifiable as colocalized between Cell Type 1 and Cell Type 2. First, the low shift:
+As previously mentioned, `shift_mat` values below 0 (including -1) indicate independence, 0 requests strongest colocalization, 0.5 is independence, and 1 requests strongest segregation. Here we use 0 for strongest colocalization:
 
 ```{r, fig.height=6, fig.width=10}
-bivariate_sim_tmp  = GenerateCellPositivity(bivariate_sim, k = 4,
-                                    sdmin = 3, sdmax = 5,
-                                    density_heatmap = T, step_size = 0.1, cores = 1, probs = c(0.0, 0.1),
-                                    shift = 0)
+bivariate_sim_tmp = GenerateCellTypes(bivariate_sim,
+                                             abundances = c(0.15, 0.05),
+                                             univar_strength = c(1.2, 0.0),
+                                             cluster_scale = c(1.0, 1.0),
+                                             cell_names = c("Tumor", "Immune"),
+                                             shift_mat = matrix(c(0, 0,
+                                                                  0, 0), 2, 2),
+                                             n_grid = 128,
+                                             seed = 333)
 
 PlotSimulation(bivariate_sim_tmp, which = 1, what = "whole core")
 ```
 
-We can see that in locations where Cell Type 1 is, Cell Type 2 is also present. There are a couple cells that are assigned as positive for both Cell Type 1 and Cell Type 2 which should be taken into consideration for next steps. If looking at colocalization of mutually exclusive cell types, these should be removed.
+We can see that Immune cells are concentrated in the same regions as Tumor cells. Because labels are mutually exclusive, no cell is assigned to both types.
 
-How does this compare with strong segregation between Cell Type 1 and Cell Type 2?
+How does this compare with strong segregation between Tumor and Immune cells?
 
 ```{r, fig.height=6, fig.width=10}
-bivariate_sim_tmp  = GenerateCellPositivity(bivariate_sim, k = 4,
-                                    sdmin = 3, sdmax = 5,
-                                    density_heatmap = T, step_size = 0.1, cores = 1, probs = c(0.0, 0.1),
-                                    shift = 1)
+bivariate_sim_tmp = GenerateCellTypes(bivariate_sim,
+                                             abundances = c(0.15, 0.05),
+                                             univar_strength = c(1.2, 0.0),
+                                             cluster_scale = c(1.0, 1.0),
+                                             cell_names = c("Tumor", "Immune"),
+                                             shift_mat = matrix(c(0, 0.9,
+                                                                  0.9, 0), 2, 2),
+                                             n_grid = 128,
+                                             seed = 333)
 
 PlotSimulation(bivariate_sim_tmp, which = 1, what = "whole core")
 ```
 
-In Tissue 2 it's easier to see regions of only Cell Type 1 and regions of only Cell Type 2.
+Immune cells now avoid the Tumor hotspots while remaining spread through the rest of the tissue.
 
 ## Exporting Data
 
@@ -186,8 +205,27 @@ head(single_dataframe)
 ```
 
 ```{r}
-summary_data = SummariseSpatial(spatial_list = spatial_list, markers = c("Cell 1 Assignment", "Cell 2 Assignment"))
+summary_data = SummariseSpatial(spatial_list = spatial_list, markers = c("Tumor", "Immune"))
 head(summary_data)
 ```
 
-The spatial list and summary table can now be used with packages like `{spatialTIME}` to compute spatial statistics on all of the simulated data frames. 
+The spatial list and summary table can now be used with packages like
+`{spatialTIME}` to compute spatial statistics on all of the simulated data frames.
+They can also be passed directly to `CalculateSpatialStats()` for built-in K, G,
+L, and pair-correlation curves. The `reference` argument in that function
+switches between a homogeneous theoretical CSR baseline and an exact
+label-permutation reference; see
+`vignette("a05_Exact_References_and_Explorer")` for the definitions and examples.
+
+## Interactive exploration
+
+`CellTypeApp()` returns a Shiny explorer for the same engine. It supports one to
+five cell types, square or circular windows, Poisson or fixed-total cell counts,
+exact foreground counts, exclusive or independent-Cox labelling, hard-core
+thinning, automatically scaled grids, L/K/G statistics, theoretical or exact
+references, and uploaded `x, y, cell_type` data with an empirical overlay. Run
+it with `RunCellTypeApp()`. The older `MultitypeApp()` and
+`RunMultitypeApp()` names remain available as compatibility aliases. The app is
+intended for exploration; use the package functions directly for reproducible
+pipelines and for features it does not expose, such as tissue/hole kernels and
+the experimental multi-scale interaction fields.
